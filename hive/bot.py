@@ -56,6 +56,12 @@ def main():
         await asyncio.to_thread(inbox.pause)
         await interaction.followup.send("Intake paused. Existing proposals retained.", ephemeral=True)
 
+    if os.environ.get("HIVE_COMMUNITY_ENABLED", "false").lower() == "true":
+        from hive.community.store import Community
+        from hive.community.discord_ui import register
+        community_path = Path(os.environ.get("HIVE_DB_PATH", "hive.sqlite3")).with_name("community.sqlite3")
+        register(tree, guild, operators, Community(community_path))
+
     synced = False
     @client.event
     async def on_ready():

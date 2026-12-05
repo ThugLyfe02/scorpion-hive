@@ -1,0 +1,164 @@
+"""Private-by-default community UX; no model, tools, roles or trading permissions."""
+import asyncio
+import discord
+from discord import app_commands
+from .catalog import DIVISIONS
+
+GOLD = 0xD4AF37
+NO_MENTIONS = discord.AllowedMentions.none()
+
+def passport_embed(p):
+    e=discord.Embed(title="SCORPION // RESEARCH PASSPORT",color=GOLD,
+        description=f"{p['rank']} · {p['division'].upper()} · {p['points']} XP")
+    e.add_field(name="Completed missions",value=str(p["completed"]))
+    e.add_field(name="Genesis",value=str(p["genesis"]) if p["genesis"] else "Not assigned")
+    e.add_field(name="Achievements",value=" · ".join(p["badges"]) or "Complete your first mission.",inline=False)
+    e.set_footer(text="Educational achievements only · no financial value")
+    return e
+
+class MissionView(discord.ui.View):
+    def __init__(self, store, actor, mission, guild_id):
+        super().__init__(timeout=180)
+        self.store,self.actor,self.mission,self.guild_id=store,actor,mission,guild_id
+        for i,choice in enumerate(mission.choices):
+            button=discord.ui.Button(label=f"{chr(65+i)}",style=discord.ButtonStyle.secondary)
+            async def choose(interaction, answer=i):
+                await interaction.response.defer(ephemeral=True)
+                try:
+                    result=await asyncio.to_thread(store.submit,actor,mission.id,answer)
+                except ValueError as exc:
+                    return await interaction.followup.send(str(exc),ephemeral=True,allowed_mentions=NO_MENTIONS)
+                e=discord.Embed(title="MISSION DEBRIEF",color=GOLD,
+                    description=("Correct. " if result["correct"] else "Learning opportunity. ")+result["explanation"])
+                e.add_field(name="XP",value=str(result["points"]) if result["new"] else "Already recorded")
+                e.set_footer(text="Use /mission for another challenge.")
+                await interaction.followup.send(embed=e,ephemeral=True,allowed_mentions=NO_MENTIONS)
+            button.callback=choose
+            self.add_item(button)
+
+    async def interaction_check(self,interaction):
+        if str(interaction.user.id)==self.actor and interaction.guild_id==self.guild_id:
+            return True
+        await interaction.response.send_message("This mission belongs to another member.",ephemeral=True)
+        return False
+
+def register(tree,guild,operators,store):
+    def member(i): return i.guild_id==guild.id and not i.user.bot
+    def operator(i): return member(i) and i.user.id in operators
+    async def begin(i,admin=False):
+        if not (operator(i) if admin else member(i)):
+            await i.response.send_message("Not authorized.",ephemeral=True)
+            return False
+        await i.response.defer(ephemeral=True)
+        return True
+    async def call(i,fn,*args):
+        try: return True,await asyncio.to_thread(fn,*args)
+        except ValueError as exc:
+            await i.followup.send(str(exc),ephemeral=True,allowed_mentions=NO_MENTIONS)
+            return False,None
+    async def send(i,text=None,**kwargs):
+        await i.followup.send(content=text,ephemeral=True,allowed_mentions=NO_MENTIONS,**kwargs)
+    divisions=[app_commands.Choice(name=x.title(),value=x) for x in DIVISIONS]
+
+    @tree.command(name="initialize",description="Opt in to Scorpion educational missions and progress",guild=guild)
+    @app_commands.choices(division=divisions)
+    async def initialize(i:discord.Interaction,division:app_commands.Choice[str],campaign:str="direct"):
+        if not await begin(i): return
+        ok,p=await call(i,store.enroll,str(i.user.id),division.value,campaign)
+        if ok:
+            await send(i,"Your profile is private by default. Use /mission to begin, /privacy to change visibility, or /forget-me to erase it.",embed=passport_embed(p))
+
+    @tree.command(name="division",description="Change your educational specialization",guild=guild)
+    @app_commands.choices(division=divisions)
+    async def division(i:discord.Interaction,division:app_commands.Choice[str]):
+        if not await begin(i): return
+        ok,_=await call(i,store.change_division,str(i.user.id),division.value)
+        if ok: await send(i,"Division updated. Try /mission.")
+
+    @tree.command(name="mission",description="Play a short educational Scorpion challenge",guild=guild)
+    async def mission(i:discord.Interaction):
+        if not await begin(i): return
+        ok,m=await call(i,store.next_mission,str(i.user.id))
+        if not ok:return
+        if not m:return await send(i,"You completed the current catalog. Review /passport.")
+        e=discord.Embed(title=m.title,description=m.prompt,color=GOLD)
+        for j,c in enumerate(m.choices):e.add_field(name=chr(65+j),value=c,inline=False)
+        e.set_footer(text=f"{m.id} · One scored attempt · Fictional/educational")
+        await send(i,embed=e,view=MissionView(store,str(i.user.id),m,guild.id))
+
+    @tree.command(name="passport",description="View your private research passport",guild=guild)
+    async def passport(i:discord.Interaction):
+        if not await begin(i):return
+        ok,p=await call(i,store.passport,str(i.user.id))
+        if ok:await send(i,embed=passport_embed(p))
+
+    @tree.command(name="privacy",description="Choose whether your name and XP appear on the leaderboard",guild=guild)
+    async def privacy(i:discord.Interaction,public:bool):
+        if not await begin(i):return
+        ok,_=await call(i,store.visibility,str(i.user.id),public)
+        if ok:await send(i,"Leaderboard visibility updated.")
+
+    @tree.command(name="forget-me",description="Erase your community profile, submissions and forecasts",guild=guild)
+    async def forget(i:discord.Interaction,confirm:bool=False):
+        if not await begin(i):return
+        if not confirm:return await send(i,"Run again with confirm=True to erase local community records. Backups and Discord logs are separate.")
+        ok,_=await call(i,store.erase,str(i.user.id))
+        if ok:await send(i,"Community profile erased. Operator records and external logs are unaffected.")
+
+    @tree.command(name="leaderboard",description="View opted-in educational XP results",guild=guild)
+    async def leaderboard(i:discord.Interaction):
+        if not await begin(i):return
+        ok,rows=await call(i,store.leaderboard)
+        if ok:await send(i,"\n".join(f"{n}. <@{r['actor']}> — {r['points']} XP" for n,r in enumerate(rows,1)) or "No opted-in participants yet.")
+
+    @tree.command(name="forecasts",description="See open educational forecasting questions",guild=guild)
+    async def forecasts(i:discord.Interaction):
+        if not await begin(i):return
+        ok,rows=await call(i,store.open_questions)
+        if not ok:return
+        e=discord.Embed(title="ORACLE // FORECAST EXCHANGE",color=GOLD)
+        for q in rows:e.add_field(name=q["id"],value=f"{q['prompt']}\nResolution source: {q['source']}\nCloses <t:{int(q['closes'])}:f>",inline=False)
+        if not rows:e.description="No open questions. No wagering or redeemable points."
+        await send(i,embed=e)
+
+    @tree.command(name="forecast",description="Lock an educational probability forecast",guild=guild)
+    async def forecast(i:discord.Interaction,question:str,probability:app_commands.Range[int,0,100]):
+        if not await begin(i):return
+        ok,new=await call(i,store.forecast,str(i.user.id),question,probability)
+        if ok:await send(i,"Forecast locked." if new else "Already recorded.")
+
+    @tree.command(name="calibration",description="View your resolved forecasts and mean Brier score",guild=guild)
+    async def calibration(i:discord.Interaction):
+        if not await begin(i):return
+        ok,p=await call(i,store.calibration,str(i.user.id))
+        if ok:await send(i,f"Resolved: {p['resolved']} · Mean Brier: {p['brier']:.4f} (lower is better)" if p["resolved"] else "No resolved forecasts yet.")
+
+    @tree.command(name="genesis-assign",description="Operator: assign a verified founding cohort ordinal",guild=guild)
+    async def genesis(i:discord.Interaction,participant:discord.Member,ordinal:app_commands.Range[int,1,100]):
+        if not await begin(i,True):return
+        ok,_=await call(i,store.assign_genesis,str(participant.id),ordinal)
+        if ok:await send(i,"Verified roster ordinal assigned. No financial benefit.")
+
+    @tree.command(name="forecast-create",description="Operator: publish an objective question with resolution source",guild=guild)
+    async def create(i:discord.Interaction,question:str,prompt:str,source:str,closes_unix:int):
+        if not await begin(i,True):return
+        ok,_=await call(i,store.create_question,question,prompt,source,closes_unix)
+        if ok:await send(i,"Question created. Members can use /forecasts.")
+
+    @tree.command(name="forecast-resolve",description="Operator: record a closed question's sourced outcome",guild=guild)
+    async def resolve(i:discord.Interaction,question:str,outcome:app_commands.Range[int,0,1],evidence:str):
+        if not await begin(i,True):return
+        ok,_=await call(i,store.resolve,question,outcome,evidence)
+        if ok:await send(i,"Resolution recorded. Source is operator-attested, not independently verified.")
+
+    @tree.command(name="community-metrics",description="Operator: inspect opt-in community activation and retention",guild=guild)
+    async def metrics(i:discord.Interaction):
+        if not await begin(i,True):return
+        ok,a=await call(i,store.analytics)
+        if not ok:return
+        e=discord.Embed(title="NEXUS // COMMUNITY INTELLIGENCE",color=GOLD)
+        for k in ("enrolled","activated","weekly_contributors"):e.add_field(name=k.replace("_"," ").title(),value=str(a[k]))
+        for day,c in a["cohorts"].items():e.add_field(name=f"Day {day} activity",value=f"{c['retained']}/{c['eligible']} eligible" if c['eligible'] else "Not mature")
+        e.add_field(name="Self-reported campaigns",value="\n".join(f"{c['campaign']}: {c['enrolled']}" for c in a["campaigns"]) or "None",inline=False)
+        e.set_footer(text="Opt-in profiles only · no verified invite attribution")
+        await send(i,embed=e)
