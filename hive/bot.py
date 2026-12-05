@@ -57,10 +57,16 @@ def main():
         await interaction.followup.send("Intake paused. Existing proposals retained.", ephemeral=True)
 
     if os.environ.get("HIVE_COMMUNITY_ENABLED", "false").lower() == "true":
-        from hive.community.store import Community
+        from hive.community.adaptive import Adaptive
         from hive.community.discord_ui import register
         community_path = Path(os.environ.get("HIVE_DB_PATH", "hive.sqlite3")).with_name("community.sqlite3")
-        register(tree, guild, operators, Community(community_path))
+        community = Adaptive(community_path)
+        grok = None
+        if os.environ.get("HIVE_GROK_ENABLED", "false").lower() == "true":
+            from hive.community.grok import Grok
+            grok = Grok(community, os.environ["XAI_API_KEY"], os.environ["HIVE_GROK_MODEL"],
+                        int(os.environ.get("HIVE_GROK_DAILY_REQUESTS", "20")))
+        register(tree, guild, operators, community, grok)
 
     synced = False
     @client.event

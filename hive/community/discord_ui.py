@@ -42,7 +42,7 @@ class MissionView(discord.ui.View):
         await interaction.response.send_message("This mission belongs to another member.",ephemeral=True)
         return False
 
-def register(tree,guild,operators,store):
+def register(tree,guild,operators,store,grok=None):
     def member(i): return i.guild_id==guild.id and not i.user.bot
     def operator(i): return member(i) and i.user.id in operators
     async def begin(i,admin=False):
@@ -224,3 +224,57 @@ def register(tree,guild,operators,store):
         if not await begin(i,True):return
         ok,r=await call(i,store.acknowledge_feedback,feedback_id)
         if ok:await send(i,"Marked reviewed." if r else "No pending submission with that ID.")
+
+    @tree.command(name="adaptive",description="Get your next learning or spaced review recommendation",guild=guild)
+    async def adaptive(i:discord.Interaction):
+        if not await begin(i):return
+        ok,r=await call(i,store.recommend,str(i.user.id))
+        if not ok:return
+        if not r:return await send(i,"Current catalog and due reviews complete.")
+        m=r["mission"]
+        if r["mode"]=="new":return await send(i,f"{r['reason']}: {m.title}. Use /mission to play.")
+        e=discord.Embed(title=m.title,description=m.prompt,color=GOLD)
+        for j,c in enumerate(m.choices):e.add_field(name=str(j),value=c,inline=False)
+        await send(i,f"{r['reason']}. Use /review mission:{m.id} answer:0, 1 or 2.",embed=e)
+
+    @tree.command(name="review",description="Practice a due memory review without earning repeat XP",guild=guild)
+    async def review(i:discord.Interaction,mission:str,answer:app_commands.Range[int,0,2]):
+        if not await begin(i):return
+        ok,r=await call(i,store.review,str(i.user.id),mission,answer)
+        if ok:await send(i,("Correct. " if r["correct"] else "Try again at your next review. ")+r["explanation"]+f" Next review <t:{int(r['due'])}:R>.")
+
+    async def show_scenario(i,r):
+        e=discord.Embed(title="BLACK SWAN // LIQUIDITY FRACTURE",description=r["text"],color=GOLD)
+        for n,c in enumerate(r["choices"]):e.add_field(name=str(n),value=c,inline=False)
+        e.set_footer(text=f"Fictional scenario · Decision risk markers: {r['risk']} · No trading")
+        await send(i,f"Use /scenario-choice revision:{r['revision']} choice:0 or 1." if r["choices"] else "Scenario complete.",embed=e)
+
+    @tree.command(name="black-swan",description="Begin or resume a persistent branching educational scenario",guild=guild)
+    async def black_swan(i:discord.Interaction):
+        if not await begin(i):return
+        ok,r=await call(i,store.scenario,str(i.user.id))
+        if ok:await show_scenario(i,r)
+
+    @tree.command(name="scenario-choice",description="Record one decision in your current fictional scenario",guild=guild)
+    async def scenario_choice(i:discord.Interaction,revision:int,choice:app_commands.Range[int,0,1]):
+        if not await begin(i):return
+        ok,r=await call(i,store.move,str(i.user.id),revision,choice)
+        if ok:await show_scenario(i,r)
+
+    @tree.command(name="collective-intelligence",description="Compare resolved crowd forecasts against a neutral baseline",guild=guild)
+    async def collective(i:discord.Interaction):
+        if not await begin(i):return
+        ok,r=await call(i,store.collective)
+        if ok:await send(i,f"Matched events: {r['events']} · Crowd Brier: {r['crowd_brier']:.4f} · Neutral baseline: 0.25. Descriptive only." if r["events"] else "No resolved events with at least five forecasts.")
+
+    @tree.command(name="agent-council",description="Request optional Grok commentary on a completed catalog mission",guild=guild)
+    @app_commands.choices(agent=[app_commands.Choice(name=x.title(),value=x) for x in ("nemesis","cassandra","oracle")])
+    async def council(i:discord.Interaction,agent:app_commands.Choice[str],mission:str,consent:bool=False):
+        if not await begin(i):return
+        if not grok:return await send(i,"Live Grok integration disabled. Use /mission for authored lessons.")
+        if not consent:return await send(i,"This sends only the fixed educational lesson to xAI, not your profile or messages. Run with consent:true to request AI commentary.")
+        ok,r=await call(i,grok.explain,str(i.user.id),agent.value,mission)
+        if ok:
+            e=discord.Embed(title=f"{agent.name.upper()} // GROK COMMENTARY",description=r["text"],color=GOLD)
+            e.set_footer(text=f"Model: {r['model']} · AI-generated, unverified educational commentary")
+            await send(i,embed=e)
