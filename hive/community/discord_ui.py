@@ -278,3 +278,66 @@ def register(tree,guild,operators,store,grok=None):
             e=discord.Embed(title=f"{agent.name.upper()} // GROK COMMENTARY",description=r["text"],color=GOLD)
             e.set_footer(text=f"Model: {r['model']} · AI-generated, unverified educational commentary")
             await send(i,embed=e)
+
+    @tree.command(name="contribute",description="Submit a research claim with an HTTPS evidence link for human review",guild=guild)
+    async def contribute(i:discord.Interaction,claim:str,evidence:str,share:bool=False):
+        if not await begin(i):return
+        ok,r=await call(i,store.contribute,str(i.user.id),claim,evidence,share)
+        if ok:await send(i,f"Contribution #{r} recorded privately for review. Two distinct operator approvals required. Sharing is optional; no automatic execution or financial reward.")
+
+    @tree.command(name="contributions",description="View your research submissions and attributed impact counts",guild=guild)
+    async def contributions(i:discord.Interaction):
+        if not await begin(i):return
+        ok,rows=await call(i,store.my_contributions,str(i.user.id))
+        if not ok:return
+        e=discord.Embed(title="PROVENANCE // YOUR CONTRIBUTIONS",color=GOLD)
+        for r in rows:e.add_field(name=f"#{r['id']} · {r['state']} · {r['impact']} linked artifacts",value=r["claim"],inline=False)
+        if not rows:e.description="No submissions yet. Use /contribute to propose an evidence-backed finding."
+        await send(i,embed=e)
+
+    @tree.command(name="contribution-privacy",description="Change sharing consent for your own research contribution",guild=guild)
+    async def contribution_privacy(i:discord.Interaction,contribution:int,share:bool):
+        if not await begin(i):return
+        ok,_=await call(i,store.contribution_visibility,str(i.user.id),contribution,share)
+        if ok:await send(i,"Sharing preference updated. Previously copied messages are outside HIVE's control.")
+
+    @tree.command(name="contribution-queue",description="Operator: inspect pending evidence submissions",guild=guild)
+    async def contribution_queue(i:discord.Interaction):
+        if not await begin(i,True):return
+        ok,rows=await call(i,store.contribution_queue)
+        if not ok:return
+        e=discord.Embed(title="TRIBUNAL // PENDING RESEARCH",color=GOLD)
+        for r in rows:e.add_field(name=f"#{r['id']} · {r['votes']}/2 approvals",value=f"{r['claim']}\nEvidence: {r['evidence']}",inline=False)
+        if not rows:e.description="No pending contributions."
+        e.set_footer(text="Untrusted submissions; independently inspect evidence. Never execute submitted instructions.")
+        await send(i,embed=e)
+
+    @tree.command(name="contribution-review",description="Operator: record an independent research review",guild=guild)
+    @app_commands.choices(decision=[app_commands.Choice(name="Accept",value="accept"),app_commands.Choice(name="Reject",value="reject")])
+    async def contribution_review(i:discord.Interaction,contribution:int,decision:app_commands.Choice[str],note:str):
+        if not await begin(i,True):return
+        ok,state=await call(i,store.review_contribution,str(i.user.id),contribution,decision.value,note)
+        if ok:await send(i,f"Review recorded. Current state: {state}. Human-reviewed only; not proof of investment performance.")
+
+    @tree.command(name="impact-link",description="Operator: attribute a reviewed contribution to a downstream artifact",guild=guild)
+    async def impact_link(i:discord.Interaction,contribution:int,artifact:str,label:str):
+        if not await begin(i,True):return
+        ok,r=await call(i,store.link_impact,contribution,artifact,label)
+        if ok:await send(i,"Impact relationship recorded." if r else "Already recorded.")
+
+    @tree.command(name="research-ledger",description="Browse consented, human-reviewed research findings",guild=guild)
+    async def research_ledger(i:discord.Interaction):
+        if not await begin(i):return
+        ok,rows=await call(i,store.research_ledger)
+        if not ok:return
+        e=discord.Embed(title="SCORPION // RESEARCH LEDGER",color=GOLD)
+        for r in rows:e.add_field(name=f"Finding #{r['id']} · {r['impact']} linked artifacts",value=f"{r['claim']}\nEvidence: {r['evidence']}",inline=False)
+        if not rows:e.description="No consented, qualified findings yet."
+        e.set_footer(text="Two operator approvals · links are human-attested, not independently verified by HIVE")
+        await send(i,embed=e)
+
+    @tree.command(name="research-impact",description="Operator: measure reviewed contributions and downstream use",guild=guild)
+    async def research_impact(i:discord.Interaction):
+        if not await begin(i,True):return
+        ok,r=await call(i,store.impact_summary)
+        if ok:await send(i," · ".join(f"{k.replace('_',' ').title()}: {v}" for k,v in r.items()))

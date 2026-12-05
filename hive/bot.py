@@ -57,10 +57,10 @@ def main():
         await interaction.followup.send("Intake paused. Existing proposals retained.", ephemeral=True)
 
     if os.environ.get("HIVE_COMMUNITY_ENABLED", "false").lower() == "true":
-        from hive.community.adaptive import Adaptive
+        from hive.community.contributions import Nexus
         from hive.community.discord_ui import register
         community_path = Path(os.environ.get("HIVE_DB_PATH", "hive.sqlite3")).with_name("community.sqlite3")
-        community = Adaptive(community_path)
+        community = Nexus(community_path)
         grok = None
         if os.environ.get("HIVE_GROK_ENABLED", "false").lower() == "true":
             from hive.community.grok import Grok
