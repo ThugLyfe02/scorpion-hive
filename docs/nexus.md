@@ -15,3 +15,7 @@ Community state is a separate SQLite database alongside the existing operator in
 ## Next gates
 
 Live Discord command smoke test and button interaction test with a non-operator; database migration and backup restore tests; dependency and workflow pinning; rate limiting and retention policy before broader launch. Real historical replay requires approved point-in-time data and upstream integration; no duplication of trading engines. Real agent-versus-human evaluation, Grok, native embedded Activity, share card rendering and verified campaign attribution remain follow-up work. Eight authored missions are fixed educational examples, not live market data or AI performance.
+
+## Cooperative progression and feedback
+
+/community-progress shows aggregate completed lessons, unique contributors and catalog coverage against an initial target of 20; the goal has no expiration or artificial scarcity. /debrief provides a private next-step recommendation and calibration summary. /share-passport produces an identity-free private embed for voluntary sharing (not a rendered image or signed professional credential). /feedback accepts up to two bounded submissions per 24 hours from opted-in members; /feedback-queue and /feedback-ack are operator-only. Queue capacity 200 pending items, at most five per view. Feedback is untrusted text, never an execution command; it is removed with community profile erasure. The current launch catalog does not yet have real historical market data, a live AI opponent or automatic PR generation.

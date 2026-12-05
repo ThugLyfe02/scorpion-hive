@@ -15,9 +15,11 @@ class DiscordContract(unittest.TestCase):
             guild=discord.Object(id=123)
             register(tree,guild,{456},store)
             names={c.name for c in tree.get_commands(guild=guild)}
-            self.assertEqual(len(names),14)
+            self.assertEqual(len(names),20)
             self.assertIn("mission",names)
             self.assertIn("community-metrics",names)
+            self.assertIn("debrief",names)
+            self.assertIn("feedback-queue",names)
             self.assertFalse(tree.get_commands())
             p=store.enroll("456","forge")
             self.assertIn("INITIATE",passport_embed(p).description)

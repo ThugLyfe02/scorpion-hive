@@ -97,4 +97,27 @@ class CommunityTests(unittest.TestCase):
         self.assertEqual(a["weekly_contributors"],1)
         self.assertEqual(a["campaigns"][0]["campaign"],"reel-01")
 
+    def test_collective_progress_and_debrief(self):
+        self.assertEqual(self.s.community_progress()["contributors"],0)
+        self.s.submit("1","risk-001-v1",1)
+        self.s.submit("1","risk-001-v1",1)
+        self.s.submit("1","oracle-001-v1",0)
+        p=self.s.community_progress()
+        self.assertEqual((p["contributors"],p["completed"],p["covered"]),(1,2,2))
+        d=self.s.debrief("1")
+        self.assertEqual(d["passport"]["points"],200)
+        self.assertEqual(d["remaining"],len(MISSIONS)-2)
+        self.assertIsNotNone(d["recommendation"])
+
+    def test_feedback_bounded_review_and_erasure(self):
+        id1=self.s.feedback("1","feature","Add more market replay lessons")
+        id2=self.s.feedback("1","usability","Improve the first mission")
+        with self.assertRaises(ValueError):self.s.feedback("1","other","Third message should be rejected")
+        self.assertEqual([r["id"] for r in self.s.feedback_queue()],[id1,id2])
+        self.assertNotIn("actor",self.s.feedback_queue()[0])
+        self.assertTrue(self.s.acknowledge_feedback(id1))
+        self.assertFalse(self.s.acknowledge_feedback(id1))
+        self.s.erase("1")
+        self.assertEqual(self.s.feedback_queue(),[])
+
 if __name__=="__main__":unittest.main()

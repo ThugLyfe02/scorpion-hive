@@ -10,6 +10,10 @@ from .catalog import DIVISIONS, MISSIONS, BY_ID
 class Community:
     def __init__(self, path: Path, clock=time.time):
         self.path, self.clock = path, clock
+        # Persistent journal mode; all state lives on the local persistent volume.
+        db=sqlite3.connect(self.path,timeout=5)
+        try: db.execute("PRAGMA journal_mode=WAL")
+        finally: db.close()
         with self.tx() as db:
             db.executescript("""
             CREATE TABLE IF NOT EXISTS profiles(
@@ -34,6 +38,14 @@ class Community:
                 probability INTEGER NOT NULL CHECK(probability BETWEEN 0 AND 100),
                 occurred REAL NOT NULL, PRIMARY KEY(actor,question)
             );
+            CREATE TABLE IF NOT EXISTS feedback(
+                id INTEGER PRIMARY KEY, actor TEXT NOT NULL REFERENCES profiles(actor) ON DELETE CASCADE,
+                category TEXT NOT NULL, body TEXT NOT NULL, occurred REAL NOT NULL,
+                reviewed INTEGER NOT NULL DEFAULT 0 CHECK(reviewed IN(0,1))
+            );
+            CREATE INDEX IF NOT EXISTS attempts_occurred ON attempts(occurred);
+            CREATE INDEX IF NOT EXISTS forecasts_occurred ON forecasts(occurred);
+            CREATE INDEX IF NOT EXISTS feedback_actor_time ON feedback(actor,occurred);
             CREATE TABLE IF NOT EXISTS genesis_roster(
                 actor TEXT PRIMARY KEY, ordinal INTEGER NOT NULL UNIQUE CHECK(ordinal BETWEEN 1 AND 100)
             );
@@ -228,3 +240,47 @@ class Community:
                     (now-(day+1)*86400,day*86400,(day+1)*86400,day*86400,(day+1)*86400)).fetchone()[0]
                 cohorts[day]={"eligible":eligible,"retained":retained}
             return {"enrolled":n,"activated":activated,"weekly_contributors":weekly,"campaigns":campaigns,"cohorts":cohorts}
+
+    def community_progress(self):
+        """Lifetime cooperative milestones; no countdown, individual rankings or reward scarcity."""
+        with self.tx() as db:
+            contributors=db.execute("SELECT COUNT(DISTINCT actor) FROM attempts").fetchone()[0]
+            completed=db.execute("SELECT COUNT(*) FROM attempts").fetchone()[0]
+            covered=db.execute("SELECT COUNT(DISTINCT mission) FROM attempts WHERE points>0").fetchone()[0]
+            return {"contributors":contributors,"completed":completed,"covered":covered,
+                    "catalog_size":len(MISSIONS),"goal":20}
+
+    def debrief(self,actor):
+        with self.tx() as db:
+            p=self._passport(db,actor)
+            attempted={r[0] for r in db.execute("SELECT mission FROM attempts WHERE actor=?",(actor,))}
+            remaining=[m for m in MISSIONS if m.id not in attempted]
+            recommended=next((m for m in remaining if m.division==p["division"]),remaining[0] if remaining else None)
+            rows=db.execute("""SELECT f.probability,q.outcome FROM forecasts f JOIN questions q ON q.id=f.question
+                WHERE f.actor=? AND q.outcome IS NOT NULL""",(actor,)).fetchall()
+            return {"passport":p,"remaining":len(remaining),"recommendation":recommended.title if recommended else None,
+                "resolved":len(rows),"brier":sum((r[0]/100-r[1])**2 for r in rows)/len(rows) if rows else None}
+
+    def feedback(self,actor,category,body):
+        if category not in ("mission","usability","feature","other"):
+            raise ValueError("Unknown feedback category.")
+        body=body.strip()
+        if not 10<=len(body)<=600:
+            raise ValueError("Feedback must contain 10–600 characters.")
+        with self.tx() as db:
+            self._profile(db,actor)
+            now=self.clock()
+            if db.execute("SELECT COUNT(*) FROM feedback WHERE actor=? AND occurred>?",(actor,now-86400)).fetchone()[0]>=2:
+                raise ValueError("Two feedback submissions per 24 hours; try again later.")
+            if db.execute("SELECT COUNT(*) FROM feedback WHERE reviewed=0").fetchone()[0]>=200:
+                raise ValueError("Feedback inbox full; contact a moderator.")
+            return db.execute("INSERT INTO feedback(actor,category,body,occurred) VALUES(?,?,?,?)",
+                (actor,category,body,now)).lastrowid
+
+    def feedback_queue(self):
+        with self.tx() as db:
+            return [dict(r) for r in db.execute("SELECT id,category,body FROM feedback WHERE reviewed=0 ORDER BY id LIMIT 5")]
+
+    def acknowledge_feedback(self,feedback_id):
+        with self.tx() as db:
+            return db.execute("UPDATE feedback SET reviewed=1 WHERE id=? AND reviewed=0",(feedback_id,)).rowcount==1

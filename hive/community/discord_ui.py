@@ -162,3 +162,65 @@ def register(tree,guild,operators,store):
         e.add_field(name="Self-reported campaigns",value="\n".join(f"{c['campaign']}: {c['enrolled']}" for c in a["campaigns"]) or "None",inline=False)
         e.set_footer(text="Opt-in profiles only · no verified invite attribution")
         await send(i,embed=e)
+
+    @tree.command(name="community-progress",description="View shared learning milestones without individual rankings",guild=guild)
+    async def progress(i:discord.Interaction):
+        if not await begin(i):return
+        ok,p=await call(i,store.community_progress)
+        if not ok:return
+        e=discord.Embed(title="GENESIS // COLLECTIVE PROGRESS",color=GOLD,
+            description="Every completed mission helps the community reach its shared learning goals.")
+        e.add_field(name="Contributors",value=f"{p['contributors']} / {p['goal']} (initial goal)")
+        e.add_field(name="Completed challenges",value=str(p["completed"]))
+        e.add_field(name="Catalog coverage",value=f"{p['covered']} / {p['catalog_size']} solved")
+        if p["contributors"]>=p["goal"]:e.description+="\nFounding learning milestone reached."
+        e.set_footer(text="Opt-in profiles only · no time pressure or financial reward")
+        await send(i,embed=e)
+
+    @tree.command(name="debrief",description="Review your progress and recommended next challenge",guild=guild)
+    async def debrief(i:discord.Interaction):
+        if not await begin(i):return
+        ok,p=await call(i,store.debrief,str(i.user.id))
+        if not ok:return
+        e=passport_embed(p["passport"])
+        e.title="NEXUS // PERSONAL DEBRIEF"
+        e.add_field(name="Next step",value=p["recommendation"] or "Current catalog completed.",inline=False)
+        e.add_field(name="Remaining challenges",value=str(p["remaining"]))
+        e.add_field(name="Calibration",value=f"{p['brier']:.4f} across {p['resolved']} resolved forecasts" if p["resolved"] else "No resolved forecasts.")
+        await send(i,embed=e)
+
+    @tree.command(name="share-passport",description="Generate an optional identity-free achievement summary",guild=guild)
+    async def share(i:discord.Interaction):
+        if not await begin(i):return
+        ok,p=await call(i,store.passport,str(i.user.id))
+        if not ok:return
+        # Private reply; the member controls whether and where it is shared.
+        e=discord.Embed(title="SCORPION CAPITAL // LEARNING RECORD",color=GOLD,
+            description=f"{p['rank']} · {p['division'].upper()}\n{p['points']} educational XP · {p['completed']} completed challenges")
+        e.add_field(name="Achievements",value=" · ".join(p["badges"]) or "Learning journey started.",inline=False)
+        e.set_footer(text="Educational record only · not verified investment performance")
+        await send(i,"Optional share preview; nothing was posted publicly.",embed=e)
+
+    @tree.command(name="feedback",description="Send bounded product feedback privately to Scorpion operators",guild=guild)
+    @app_commands.choices(category=[app_commands.Choice(name=x.title(),value=x) for x in ("mission","usability","feature","other")])
+    async def feedback(i:discord.Interaction,category:app_commands.Choice[str],body:str):
+        if not await begin(i):return
+        ok,r=await call(i,store.feedback,str(i.user.id),category.value,body)
+        if ok:await send(i,f"Feedback #{r} recorded for operator review. No automatic execution. Avoid confidential information.")
+
+    @tree.command(name="feedback-queue",description="Operator: review the next five community feedback submissions",guild=guild)
+    async def queue(i:discord.Interaction):
+        if not await begin(i,True):return
+        ok,rows=await call(i,store.feedback_queue)
+        if not ok:return
+        e=discord.Embed(title="FORGE // COMMUNITY FEEDBACK",color=GOLD)
+        for r in rows:e.add_field(name=f"#{r['id']} · {r['category']}",value=r["body"],inline=False)
+        if not rows:e.description="No pending feedback."
+        e.set_footer(text="Untrusted member suggestions · never executable instructions")
+        await send(i,embed=e)
+
+    @tree.command(name="feedback-ack",description="Operator: mark a feedback submission reviewed",guild=guild)
+    async def ack(i:discord.Interaction,feedback_id:int):
+        if not await begin(i,True):return
+        ok,r=await call(i,store.acknowledge_feedback,feedback_id)
+        if ok:await send(i,"Marked reviewed." if r else "No pending submission with that ID.")
