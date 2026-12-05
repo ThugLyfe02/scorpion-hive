@@ -1,0 +1,82 @@
+"""Guild-scoped Discord gateway; only explicit slash commands."""
+import os
+import asyncio
+from pathlib import Path
+import discord
+from discord import app_commands
+from hive.core import Inbox
+
+def main():
+    guild = discord.Object(id=int(os.environ["DISCORD_GUILD_ID"]))
+    operators = frozenset(int(x.strip()) for x in os.environ["HIVE_OPERATOR_IDS"].split(",") if x.strip())
+    if not operators:
+        raise ValueError("operator allowlist required")
+    inbox = Inbox(Path(os.environ.get("HIVE_DB_PATH", "hive.sqlite3")))
+    client = discord.Client(intents=discord.Intents.none())
+    tree = app_commands.CommandTree(client)
+
+    def allowed(interaction):
+        return interaction.guild_id == guild.id and interaction.user.id in operators
+
+    async def deny(interaction):
+        await interaction.response.send_message("Not authorized.", ephemeral=True)
+
+    @tree.command(name="hive-status", description="Inspect local mission intake", guild=guild)
+    async def status(interaction: discord.Interaction):
+        if not allowed(interaction):
+            return await deny(interaction)
+        await interaction.response.defer(ephemeral=True)
+        state = await asyncio.to_thread(inbox.status)
+        await interaction.followup.send(f"Paused: {state['paused']} | Proposed: {state['proposed']}/{state['limit']} | Execution disabled", ephemeral=True)
+
+    @tree.command(name="hive-propose", description="Record a research mission proposal; does not execute", guild=guild)
+    async def propose(interaction: discord.Interaction, objective: str):
+        if not allowed(interaction):
+            return await deny(interaction)
+        await interaction.response.defer(ephemeral=True)
+        try:
+            state = await asyncio.to_thread(inbox.propose, str(interaction.id), str(interaction.user.id), objective)
+        except ValueError as exc:
+            return await interaction.followup.send(str(exc), ephemeral=True)
+        await interaction.followup.send(f"Mission {interaction.id}: {state}. No worker launched.", ephemeral=True)
+
+    @tree.command(name="hive-cancel", description="Cancel your pending proposal", guild=guild)
+    async def cancel(interaction: discord.Interaction, mission_id: str):
+        if not allowed(interaction):
+            return await deny(interaction)
+        await interaction.response.defer(ephemeral=True)
+        changed = await asyncio.to_thread(inbox.cancel, mission_id, str(interaction.user.id))
+        await interaction.followup.send("Cancelled." if changed else "No matching pending proposal.", ephemeral=True)
+
+    @tree.command(name="hive-pause", description="Pause new mission intake", guild=guild)
+    async def pause(interaction: discord.Interaction):
+        if not allowed(interaction):
+            return await deny(interaction)
+        await interaction.response.defer(ephemeral=True)
+        await asyncio.to_thread(inbox.pause)
+        await interaction.followup.send("Intake paused. Existing proposals retained.", ephemeral=True)
+
+    if os.environ.get("HIVE_COMMUNITY_ENABLED", "false").lower() == "true":
+        from hive.community.contributions import Nexus
+        from hive.community.discord_ui import register
+        community_path = Path(os.environ.get("HIVE_DB_PATH", "hive.sqlite3")).with_name("community.sqlite3")
+        community = Nexus(community_path)
+        grok = None
+        if os.environ.get("HIVE_GROK_ENABLED", "false").lower() == "true":
+            from hive.community.grok import Grok
+            grok = Grok(community, os.environ["XAI_API_KEY"], os.environ["HIVE_GROK_MODEL"],
+                        int(os.environ.get("HIVE_GROK_DAILY_REQUESTS", "20")))
+        register(tree, guild, operators, community, grok)
+
+    synced = False
+    @client.event
+    async def on_ready():
+        nonlocal synced
+        if not synced:
+            await tree.sync(guild=guild)
+            synced = True
+
+    client.run(os.environ["DISCORD_BOT_TOKEN"], log_handler=None)
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,16 @@
+services:
+  hive:
+    build: .
+    env_file: .env
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    pids_limit: 64
+    volumes:
+      - hive_data:/data
+    tmpfs:
+      - /tmp
+volumes:
+  hive_data:
