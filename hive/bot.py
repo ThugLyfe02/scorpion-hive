@@ -67,11 +67,12 @@ def main():
     community = None
     terminal_enabled = os.environ.get("HIVE_TERMINAL_ENABLED","false").lower()=="true"
     if os.environ.get("HIVE_COMMUNITY_ENABLED", "false").lower() == "true":
-        from hive.community.linked import Linked
+        from hive.community.research import Research
+        from hive.community.research_ui import register_research
         from hive.community.linked_ui import register_linked
         from hive.community.discord_ui import register
         community_path = Path(os.environ.get("HIVE_DB_PATH", "hive.sqlite3")).with_name("community.sqlite3")
-        community = Linked(community_path)
+        community = Research(community_path)
         grok = None
         if os.environ.get("HIVE_GROK_ENABLED", "false").lower() == "true":
             from hive.community.grok import Grok
@@ -79,6 +80,7 @@ def main():
                         int(os.environ.get("HIVE_GROK_DAILY_REQUESTS", "20")))
         register(tree, guild, operators, community, grok)
         register_linked(tree,guild,operators,community,terminal_enabled)
+        register_research(tree,guild,operators,community)
     elif terminal_enabled:
         raise ValueError('Linked Terminal requires community enabled.')
 
