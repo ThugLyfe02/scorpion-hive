@@ -26,6 +26,7 @@ def app_for(store,static_root,check_member):
         response.headers["Cache-Control"]="no-store"
         return response
     app.middlewares.append(security)
+    # Limit expensive membership checks and reject unexpected action names before authentication.
 
     async def static(request):
         name={"/":"index.html","/app.js":"app.js","/style.css":"style.css"}[request.path]
@@ -42,6 +43,8 @@ def app_for(store,static_root,check_member):
                 if not isinstance(body,dict):return await error("Invalid request.",400)
             except (ValueError,web.HTTPException):return await error("Invalid request.",400)
             action=request.match_info["action"]
+            if action not in {"pair","passport","mission","answer","rooms","join","room","vote","atlas","events","logout"}:
+                return await error("Unknown member action.",404)
             if action=="pair":
                 try:
                     session=await asyncio.to_thread(store.exchange_pair,body.get("code"))

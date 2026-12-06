@@ -1,0 +1,63 @@
+import {chromium} from "playwright";
+import {spawn} from "node:child_process";
+import {createInterface} from "node:readline";
+import {resolve} from "node:path";
+import assert from "node:assert/strict";
+const child=spawn("python",["-m","terminal.test.linked_fixture"],{cwd:resolve(".."),stdio:["ignore","pipe","inherit"]});
+let browser;
+try{
+ const line=await new Promise((ok,fail)=>{
+  const rl=createInterface({input:child.stdout});
+  const timer=setTimeout(()=>fail(Error("Fixture timed out")),15000);
+  child.once("exit",()=>{clearTimeout(timer);fail(Error("Fixture exited"))});
+  rl.once("line",value=>{clearTimeout(timer);rl.close();ok(value)});
+ });
+ const [ready,port,a,b]=line.split(" ");
+ assert.equal(ready,"READY");
+ const origin="http://127.0.0.1:"+port;
+ browser=await chromium.launch({headless:true});
+ const contexts=await Promise.all([browser.newContext({viewport:{width:390,height:844}}),browser.newContext({viewport:{width:1440,height:1000}})]);
+ const pages=await Promise.all(contexts.map(c=>c.newPage()));
+ for(const [i,page] of pages.entries()){
+  await page.route("**/*",r=>r.request().url().startsWith(origin+"/")?r.continue():r.abort());
+  await page.goto(origin);
+  await page.getByRole("button",{name:/Linked member/i}).click();
+  await page.getByLabel("Private pairing code from /terminal-link").fill(i?b:a);
+  await page.getByRole("button",{name:"Connect member session"}).click();
+  await page.getByRole("heading",{name:"Official Research Passport"}).waitFor();
+ }
+ const [p1,p2]=pages;
+ await p1.getByRole("button",{name:"Official mission"}).click();
+ await p1.getByRole("button",{name:"100%",exact:true}).click();
+ await p1.getByText("100 XP recorded in Discord",{exact:true}).waitFor();
+ await p1.getByRole("button",{name:"Refresh passport"}).click();
+ await p1.getByRole("heading",{name:"Official Research Passport"}).waitFor();
+ assert.match(await p1.locator("#member-content").textContent(),/Educational XP100/);
+ assert.match(await p2.locator("#member-content").textContent(),/Educational XP0/);
+ for(const p of pages){
+  await p.getByRole("button",{name:"War rooms"}).click();
+  await p.getByRole("button",{name:/Qualification exercise/}).click();
+  await p.getByRole("button",{name:/Verify the source/}).waitFor();
+ }
+ assert.match(await p1.locator("#member-content").textContent(),/Liquidity analyst/);
+ assert.match(await p2.locator("#member-content").textContent(),/Evidence analyst/);
+ await p1.getByRole("button",{name:/Verify the source/}).click();
+ await p1.getByText("1/2 decisions recorded",{exact:true}).waitFor();
+ await p2.getByRole("button",{name:"Refresh shared room"}).click();
+ await p2.getByText("1/2 decisions recorded",{exact:true}).waitFor();
+ await p2.getByRole("button",{name:/Verify the source/}).click();
+ await p2.getByText("2/2 decisions recorded",{exact:true}).waitFor();
+ await p1.getByRole("button",{name:"Refresh shared room"}).click();
+ await p1.getByText("2/2 decisions recorded",{exact:true}).waitFor();
+ for(const [i,p] of pages.entries()){
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  assert.equal(await p.evaluate(()=>localStorage.length+sessionStorage.length),0);
+  await p.screenshot({path:"browser-evidence/linked-room-"+i+".png",fullPage:true});
+ }
+ await p1.getByRole("button",{name:"Disconnect"}).click();
+ await p1.getByRole("button",{name:"Connect member session"}).waitFor();
+ await p1.getByLabel("Private pairing code from /terminal-link").fill(a);
+ await p1.getByRole("button",{name:"Connect member session"}).click();
+ await p1.getByText("Invalid or expired pairing code.",{exact:true}).waitFor();
+ console.log("Two isolated browser contexts shared real server state; account isolation, replay denial and local storage passed.");
+}finally{if(browser)await browser.close();child.kill()}

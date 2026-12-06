@@ -16,3 +16,5 @@ Publish the same service through a controlled HTTPS reverse proxy on an existing
 
 ## Operations
 Founder events are an internal board, not native Discord Scheduled Events. Atlas includes consented findings and active lessons, no private links. DNA reports individual sample counts, not a validated aptitude score. Cooperative votes are educational, not capital decisions. Room status is refreshed manually. No real historical market data, live AI opponent or autonomous agent fleet supplied.
+
+CI includes a real HTTP + two Chromium browser-context fixture using temporary profiles and a fake guild-membership verifier. It validates the same production member API, browser code and database, including cross-surface score state, account isolation, shared room refresh, token replay denial and no browser storage. This is not authenticated Discord transport or actual membership verification.
