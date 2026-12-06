@@ -12,7 +12,15 @@ def main():
     if not operators:
         raise ValueError("operator allowlist required")
     inbox = Inbox(Path(os.environ.get("HIVE_DB_PATH", "hive.sqlite3")))
-    client = discord.Client(intents=discord.Intents.none())
+    class HiveClient(discord.Client):
+        terminal_runner = None
+        async def close(self):
+            try:
+                if self.terminal_runner:
+                    await self.terminal_runner.cleanup()
+                    self.terminal_runner=None
+            finally:await super().close()
+    client = HiveClient(intents=discord.Intents.none())
     tree = app_commands.CommandTree(client)
 
     def allowed(interaction):
@@ -56,17 +64,23 @@ def main():
         await asyncio.to_thread(inbox.pause)
         await interaction.followup.send("Intake paused. Existing proposals retained.", ephemeral=True)
 
+    community = None
+    terminal_enabled = os.environ.get("HIVE_TERMINAL_ENABLED","false").lower()=="true"
     if os.environ.get("HIVE_COMMUNITY_ENABLED", "false").lower() == "true":
-        from hive.community.collective import Collective
+        from hive.community.linked import Linked
+        from hive.community.linked_ui import register_linked
         from hive.community.discord_ui import register
         community_path = Path(os.environ.get("HIVE_DB_PATH", "hive.sqlite3")).with_name("community.sqlite3")
-        community = Collective(community_path)
+        community = Linked(community_path)
         grok = None
         if os.environ.get("HIVE_GROK_ENABLED", "false").lower() == "true":
             from hive.community.grok import Grok
             grok = Grok(community, os.environ["XAI_API_KEY"], os.environ["HIVE_GROK_MODEL"],
                         int(os.environ.get("HIVE_GROK_DAILY_REQUESTS", "20")))
         register(tree, guild, operators, community, grok)
+        register_linked(tree,guild,operators,community,terminal_enabled)
+    elif terminal_enabled:
+        raise ValueError('Linked Terminal requires community enabled.')
 
     synced = False
     @client.event
@@ -75,6 +89,17 @@ def main():
         if not synced:
             await tree.sync(guild=guild)
             synced = True
+        if terminal_enabled and client.terminal_runner is None:
+            from hive.community.terminal_api import start_terminal
+            async def check_member(actor):
+                try:
+                    target=client.get_guild(guild.id) or await client.fetch_guild(guild.id)
+                    member=await target.fetch_member(int(actor))
+                    return not member.bot
+                except (discord.HTTPException,ValueError):return False
+            client.terminal_runner=await start_terminal(community,
+                os.environ.get("HIVE_TERMINAL_ROOT","/app/terminal/dist"),check_member,
+                os.environ.get("HIVE_TERMINAL_BIND","127.0.0.1"),int(os.environ.get("HIVE_TERMINAL_PORT","8080")))
 
     client.run(os.environ["DISCORD_BOT_TOKEN"], log_handler=None)
 

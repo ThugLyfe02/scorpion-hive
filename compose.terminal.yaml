@@ -1,0 +1,12 @@
+# Run only after building terminal/dist and configuring .env. Exposes loopback only.
+services:
+  hive:
+    environment:
+      HIVE_TERMINAL_ENABLED: "true"
+      HIVE_TERMINAL_BIND: "0.0.0.0"
+      HIVE_TERMINAL_PORT: "8080"
+      HIVE_TERMINAL_ROOT: /app/terminal/dist
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./terminal/dist:/app/terminal/dist:ro
