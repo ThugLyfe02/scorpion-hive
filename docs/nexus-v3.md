@@ -7,3 +7,6 @@ ANTIBODY / LEGACY: an operator authors a three-choice lesson from a qualified, e
 RESONANCE: paired first-review outcomes are recorded transactionally with review scheduling, not reconstructed for legacy reviews. At least five distinct participants required before displaying paired counts. Same-question repetition and self-selection mean results are descriptive, not causal or proof of knowledge transfer. No automatic difficulty promotion or feature retirement from these metrics. Educational content authored and checked by humans.
 
 Deployment remains local-first and disabled by default until configuration and live smoke testing. Existing trading engines, risk and broker code are intentionally not duplicated. No new dependencies or hosting costs.
+
+## Navigation UX
+/nexus is the member's private home. Unenrolled members see explicit opt-in buttons for five divisions; enrolled members see ten actions routed to the original checked command handlers. Button callbacks independently check actor, guild and bot status, expire after three minutes, and never expose operator commands. Adaptive review, branching scenario, campaign puzzle and released lesson now support one-tap answer selection while preserving slash-command fallbacks. Tests exercise actual callback dispatch using simulated interactions; live Discord interaction transport is still untested.

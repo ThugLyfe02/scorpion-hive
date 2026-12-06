@@ -3,6 +3,7 @@ import asyncio
 import discord
 from discord import app_commands
 from .catalog import DIVISIONS
+from .navigation import ActionView
 
 GOLD = 0xD4AF37
 NO_MENTIONS = discord.AllowedMentions.none()
@@ -37,7 +38,7 @@ class MissionView(discord.ui.View):
             self.add_item(button)
 
     async def interaction_check(self,interaction):
-        if str(interaction.user.id)==self.actor and interaction.guild_id==self.guild_id:
+        if str(interaction.user.id)==self.actor and interaction.guild_id==self.guild_id and not interaction.user.bot:
             return True
         await interaction.response.send_message("This mission belongs to another member.",ephemeral=True)
         return False
@@ -66,7 +67,7 @@ def register(tree,guild,operators,store,grok=None):
         if not await begin(i): return
         ok,p=await call(i,store.enroll,str(i.user.id),division.value,campaign)
         if ok:
-            await send(i,"Your profile is private by default. Use /mission to begin, /privacy to change visibility, or /forget-me to erase it.",embed=passport_embed(p))
+            await send(i,"Your profile is private by default. You can change visibility with /privacy or erase it with /forget-me.",embed=passport_embed(p),view=member_menu(i))
 
     @tree.command(name="division",description="Change your educational specialization",guild=guild)
     @app_commands.choices(division=divisions)
@@ -235,7 +236,7 @@ def register(tree,guild,operators,store,grok=None):
         if r["mode"]=="new":return await send(i,f"{r['reason']}: {m.title}. Use /mission to play.")
         e=discord.Embed(title=m.title,description=m.prompt,color=GOLD)
         for j,c in enumerate(m.choices):e.add_field(name=str(j),value=c,inline=False)
-        await send(i,f"{r['reason']}. Use /review mission:{m.id} answer:0, 1 or 2.",embed=e)
+        await send(i,r["reason"],embed=e,view=choices_view(i,m.choices,lambda interaction,n:review.callback(interaction,m.id,n)))
 
     @tree.command(name="review",description="Practice a due memory review without earning repeat XP",guild=guild)
     async def review(i:discord.Interaction,mission:str,answer:app_commands.Range[int,0,2]):
@@ -247,7 +248,10 @@ def register(tree,guild,operators,store,grok=None):
         e=discord.Embed(title="BLACK SWAN // LIQUIDITY FRACTURE",description=r["text"],color=GOLD)
         for n,c in enumerate(r["choices"]):e.add_field(name=str(n),value=c,inline=False)
         e.set_footer(text=f"Fictional scenario · Decision risk markers: {r['risk']} · No trading")
-        await send(i,f"Use /scenario-choice revision:{r['revision']} choice:0 or 1." if r["choices"] else "Scenario complete.",embed=e)
+        if r["choices"]:
+            await send(i,"Choose your next action.",embed=e,view=choices_view(i,r["choices"],lambda interaction,n:scenario_choice.callback(interaction,r["revision"],n)))
+        else:
+            await send(i,"Scenario complete.",embed=e,view=member_menu(i))
 
     @tree.command(name="black-swan",description="Begin or resume a persistent branching educational scenario",guild=guild)
     async def black_swan(i:discord.Interaction):
@@ -351,7 +355,10 @@ def register(tree,guild,operators,store,grok=None):
         e=discord.Embed(title="ENIGMA // "+r["title"],description=m.prompt,color=GOLD)
         for n,c in enumerate(m.choices):e.add_field(name=str(n),value=c,inline=False)
         e.set_footer(text="Educational practice · no extra XP or financial reward")
-        await send(i,"Already answered." if r["answered"] else f"Use /enigma-answer code:{code} answer:0, 1 or 2.",embed=e)
+        if r["answered"]:
+            await send(i,"Already answered.",embed=e)
+        else:
+            await send(i,"Choose an answer.",embed=e,view=choices_view(i,m.choices,lambda interaction,n:enigma_answer.callback(interaction,code,n)))
 
     @tree.command(name="enigma-answer",description="Record one answer to a campaign challenge",guild=guild)
     async def enigma_answer(i:discord.Interaction,code:str,answer:app_commands.Range[int,0,2]):
@@ -425,7 +432,7 @@ def register(tree,guild,operators,store,grok=None):
         if not ok:return
         e=discord.Embed(title=r["title"],description=r["prompt"],color=GOLD)
         for n,c in enumerate(r["choices"]):e.add_field(name=str(n),value=c,inline=False)
-        await send(i,f"Use /lab-answer lesson:{lesson} answer:0, 1 or 2.",embed=e)
+        await send(i,"Choose an answer.",embed=e,view=choices_view(i,r["choices"],lambda interaction,n:lab_answer.callback(interaction,lesson,n)))
 
     @tree.command(name="lab-answer",description="Complete a community lesson without minting repeat XP",guild=guild)
     async def lab_answer(i:discord.Interaction,lesson:int,answer:app_commands.Range[int,0,2]):
@@ -445,3 +452,29 @@ def register(tree,guild,operators,store,grok=None):
         e.add_field(name="First review pairs",value=f"{p['pairs']} pairs · {p['participants']} participants\nInitial correct: {p['initial_correct']} · Review correct: {p['review_correct']}\nImproved: {p['improved']} · Regressed: {p['regressed']}" if p["pairs"] is not None else "Suppressed until at least five participants have paired records.",inline=False)
         e.set_footer(text="Repeated-question practice, selected returners, descriptive only; not causal evidence.")
         await send(i,embed=e)
+
+    def choices_view(i,choices,handler):
+        return ActionView(i.user.id,guild.id,[(f"Option {n}",lambda interaction,n=n:handler(interaction,n)) for n in range(len(choices))])
+
+    def member_menu(i):
+        return ActionView(i.user.id,guild.id,[
+            ("Play mission",mission.callback),("Adaptive review",adaptive.callback),
+            ("Black Swan",black_swan.callback),("Passport",passport.callback),
+            ("My debrief",debrief.callback),("Community lab",lab.callback),
+            ("Forecasts",forecasts.callback),("Research ledger",research_ledger.callback),
+            ("Collective progress",progress.callback),("My contributions",contributions.callback)])
+
+    @tree.command(name="nexus",description="Open the private Scorpion community home and interactive navigation",guild=guild)
+    async def nexus(i:discord.Interaction):
+        if not await begin(i):return
+        try:
+            p=await asyncio.to_thread(store.passport,str(i.user.id))
+        except ValueError:
+            e=discord.Embed(title="SCORPION // FIRST CONTACT",color=GOLD,
+                description="Choose a learning division to opt in. Your Discord ID, division, answers and progress are stored locally. No public profile by default; /forget-me erases community records. No financial reward.")
+            v=ActionView(i.user.id,guild.id,[(f"Join {d.title()}",lambda interaction,d=d:initialize.callback(interaction,app_commands.Choice(name=d.title(),value=d),"direct")) for d in DIVISIONS])
+            return await send(i,embed=e,view=v)
+        e=passport_embed(p)
+        e.title="NEXUS // YOUR INTELLIGENCE HUB"
+        e.add_field(name="Explore",value="Play, practice, investigate, forecast or inspect reviewed findings. Use /enigma with a creator's campaign code.",inline=False)
+        await send(i,embed=e,view=member_menu(i))
