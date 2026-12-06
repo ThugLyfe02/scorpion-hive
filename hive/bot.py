@@ -80,7 +80,7 @@ def main():
                         int(os.environ.get("HIVE_GROK_DAILY_REQUESTS", "20")))
         register(tree, guild, operators, community, grok)
         register_linked(tree,guild,operators,community,terminal_enabled)
-        register_research(tree,guild,operators,community)
+        register_research(tree,guild,operators,community,grok)
     elif terminal_enabled:
         raise ValueError('Linked Terminal requires community enabled.')
 

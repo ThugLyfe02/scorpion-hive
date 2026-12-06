@@ -5,7 +5,7 @@ import discord
 from discord import app_commands
 from .provenance import github_get
 
-def register_research(tree,guild,operators,store):
+def register_research(tree,guild,operators,store,grok=None):
     async def begin(i,admin=False):
         if i.guild_id!=guild.id or i.user.bot or (admin and i.user.id not in operators):
             await i.response.send_message("Not authorized.",ephemeral=True);return False
@@ -37,3 +37,23 @@ def register_research(tree,guild,operators,store):
         if not token:return await send(i,"Read-only repository credential not configured. No verification attempted.")
         ok,r=await call(i,store.delivery_verification,feedback,lambda path:github_get(path,token))
         if ok:await send(i,"GitHub metadata: "+" · ".join(f"{k.replace('_',' ')}: {v}" for k,v in r.items())+". Does not prove issue linkage, CI success or deployment.")
+
+    async def arena_display(i,r):
+        state=r["state"]
+        model="Correct" if r["model_correct"] is True else "Incorrect" if r["model_correct"] is False else state
+        await send(i,f"NEMESIS PRIME · Your first answer: {'Correct' if r['human_correct'] else 'Incorrect'} · {r['model']}: {model}. Same fixed question, no answer or member identity sent to model. Educational comparison, not a trading or intelligence benchmark.")
+
+    @tree.command(name="nemesis-prime",description="Compare your first completed lesson answer with a Grok response",guild=guild)
+    async def arena(i:discord.Interaction,mission:str,consent:bool=False):
+        if not await begin(i):return
+        if not grok:return await send(i,"Live Grok is disabled. No opponent answer generated.")
+        if not consent:return await send(i,"One fixed question and its choices are sent to xAI, without your answer or profile. Run with consent:true. Consumes one request; no rerolls.")
+        ok,r=await call(i,grok.arena,str(i.user.id),mission)
+        if ok:await arena_display(i,r)
+
+    @tree.command(name="nemesis-result",description="Inspect a previously recorded model comparison without another request",guild=guild)
+    async def arena_result(i:discord.Interaction,mission:str):
+        if not await begin(i):return
+        if not grok:return await send(i,"Grok integration disabled.")
+        ok,r=await call(i,grok.arena_result,str(i.user.id),mission)
+        if ok:await arena_display(i,r)

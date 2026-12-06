@@ -490,11 +490,15 @@ def register(tree,guild,operators,store,grok=None):
         e=discord.Embed(title="NEXUS // EXPLORE",color=GOLD,description="Discover what you have contributed, how the community is progressing, and where you can learn next.")
         e.add_field(name="Challenge the Council",value="Use /spectrum with a completed catalog mission ID for two AI perspectives, when enabled.",inline=False)
         e.add_field(name="Creator puzzle",value="Use /enigma with a campaign code shared by Ryan.",inline=False)
+        extra=[]
+        for label,name in (("War rooms","war-rooms"),("Intelligence DNA","intelligence-dna"),("Link Terminal","terminal-link")):
+            cmd=tree.get_command(name,guild=guild)
+            if cmd:extra.append((label,cmd.callback))
         await send(i,embed=e,view=ActionView(i.user.id,guild.id,[
             ("Personal debrief",debrief.callback),("Collective progress",progress.callback),
             ("My contributions",contributions.callback),("Delivery tracker",delivery.callback),
             ("Share passport",share.callback),("Calibration",calibration.callback),
-            ("Intelligence home",nexus.callback)]))
+            ("Intelligence home",nexus.callback)]+extra))
 
     @tree.command(name="transfer",description="Apply a previously studied concept to a different problem",guild=guild)
     async def transfer(i:discord.Interaction):
