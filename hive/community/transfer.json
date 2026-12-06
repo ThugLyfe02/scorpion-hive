@@ -1,0 +1,67 @@
+[
+  {
+    "id": "transfer-risk-v1",
+    "prerequisite": "risk-001-v1",
+    "topic": "risk",
+    "prompt": "An educational fund starts at 200 units and falls to 160. What percentage gain on the new base restores 200?",
+    "choices": [
+      "20%",
+      "25%",
+      "40%"
+    ],
+    "answer": 1,
+    "explanation": "The missing 40 is 25% of 160. Loss and recovery use different bases."
+  },
+  {
+    "id": "transfer-time-v1",
+    "prerequisite": "mirage-001-v1",
+    "topic": "temporal",
+    "prompt": "A historical earnings simulator uses a corrected filing released two weeks after the simulated decision. What should change?",
+    "choices": [
+      "Use the original available filing",
+      "Keep the corrected filing",
+      "Remove all timestamps"
+    ],
+    "answer": 0,
+    "explanation": "Only information available at the simulated time may enter the decision."
+  },
+  {
+    "id": "transfer-evidence-v1",
+    "prerequisite": "argus-001-v1",
+    "topic": "evidence",
+    "prompt": "Four news summaries all cite one anonymous post. What does this establish?",
+    "choices": [
+      "Four independent observations",
+      "A verified official statement",
+      "One unverified source repeated"
+    ],
+    "answer": 2,
+    "explanation": "Correlated sources do not multiply independent evidence."
+  },
+  {
+    "id": "transfer-cost-v1",
+    "prerequisite": "chronos-001-v1",
+    "topic": "liquidity",
+    "prompt": "A simulated purchase of 100 units has only 10 units available at the best quote. What must the fill model include?",
+    "choices": [
+      "Only the best quote",
+      "Available depth and execution assumptions",
+      "The closing price"
+    ],
+    "answer": 1,
+    "explanation": "Execution beyond available depth can require worse prices or remain unfilled."
+  },
+  {
+    "id": "transfer-calibration-v1",
+    "prerequisite": "oracle-001-v1",
+    "topic": "calibration",
+    "prompt": "Across 20 comparable predictions of 25%, five outcomes occur. What is the appropriate interpretation?",
+    "choices": [
+      "Consistent with calibration in this small sample",
+      "Proof that every forecast was correct",
+      "The model is guaranteed profitable"
+    ],
+    "answer": 0,
+    "explanation": "Five of twenty is 25%; the small sample is consistent with calibration but not proof."
+  }
+]
