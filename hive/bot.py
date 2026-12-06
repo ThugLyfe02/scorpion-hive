@@ -17,6 +17,11 @@ def main():
     inbox = Inbox(Path(os.environ.get("HIVE_DB_PATH", "hive.sqlite3")))
     class HiveClient(discord.Client):
         terminal_runner = None
+        async def setup_hook(self):
+            # discord.ui.View construction requires a running event loop.
+            if community is not None and launch_channel:
+                from hive.community.launch import register_launch
+                self.add_view(register_launch(tree,guild,operators,int(launch_channel),launch_url))
         async def close(self):
             try:
                 if self.terminal_runner:
@@ -68,6 +73,8 @@ def main():
         await interaction.followup.send("Intake paused. Existing proposals retained.", ephemeral=True)
 
     community = None
+    launch_channel = ""
+    launch_url = None
     terminal_enabled = os.environ.get("HIVE_TERMINAL_ENABLED","false").lower()=="true"
     if os.environ.get("HIVE_COMMUNITY_ENABLED", "false").lower() == "true":
         from hive.community.research import Research
@@ -86,9 +93,8 @@ def main():
         register_research(tree,guild,operators,community,grok)
         launch_channel = os.environ.get("HIVE_LAUNCH_CHANNEL_ID","").strip()
         if launch_channel:
-            from hive.community.launch import register_launch,terminal_url
-            view=register_launch(tree,guild,operators,int(launch_channel),terminal_url(os.environ.get("HIVE_TERMINAL_PUBLIC_URL","")))
-            client.add_view(view)
+            from hive.community.launch import terminal_url
+            launch_url=terminal_url(os.environ.get("HIVE_TERMINAL_PUBLIC_URL",""))
     elif terminal_enabled:
         raise ValueError('Linked Terminal requires community enabled.')
 
