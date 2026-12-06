@@ -1,0 +1,96 @@
+"""Same-origin member-only HTTP interface; no operator endpoints.
+
+Run behind HTTPS. Access logs disabled so credentials never appear in logs.
+No cookies, CORS, query-string tokens or provider credentials in the browser.
+"""
+import asyncio
+from pathlib import Path
+from aiohttp import web
+
+def app_for(store,static_root,check_member):
+    app=web.Application(client_max_size=4096)
+    gate=asyncio.Semaphore(8)
+    root=Path(static_root).resolve()
+
+    async def error(message,status):
+        return web.json_response({"error":message},status=status,headers={"Cache-Control":"no-store"})
+
+    @web.middleware
+    async def security(request,handler):
+        try:
+            response=await handler(request)
+        except web.HTTPException as exc:
+            response=exc
+        response.headers["X-Content-Type-Options"]="nosniff"
+        response.headers["Referrer-Policy"]="no-referrer"
+        response.headers["Cache-Control"]="no-store"
+        return response
+    app.middlewares.append(security)
+
+    async def static(request):
+        name={"/":"index.html","/app.js":"app.js","/style.css":"style.css"}[request.path]
+        path=root/name
+        if not path.is_file():return await error("Terminal build missing.",503)
+        return web.FileResponse(path)
+
+    async def handle(request):
+        if gate.locked():return await error("Busy; retry later.",429)
+        async with gate:
+            try:
+                if request.content_type!="application/json":return await error("JSON required.",415)
+                body=await request.json()
+                if not isinstance(body,dict):return await error("Invalid request.",400)
+            except (ValueError,web.HTTPException):return await error("Invalid request.",400)
+            action=request.match_info["action"]
+            if action=="pair":
+                try:
+                    session=await asyncio.to_thread(store.exchange_pair,body.get("code"))
+                    actor=await asyncio.to_thread(store.terminal_actor,session)
+                    if not await check_member(actor):
+                        await asyncio.to_thread(store.revoke_terminal,actor)
+                        return await error("Scorpion guild membership required.",403)
+                    return web.json_response({"session":session,"expires_in":1800})
+                except ValueError:return await error("Invalid or expired pairing code.",401)
+            auth=request.headers.get("Authorization","")
+            if not auth.startswith("Bearer "):return await error("Pair in Discord first.",401)
+            try:actor=await asyncio.to_thread(store.terminal_actor,auth[7:])
+            except ValueError:return await error("Session expired or revoked.",401)
+            if not await check_member(actor):
+                await asyncio.to_thread(store.revoke_terminal,actor)
+                return await error("Scorpion guild membership required.",403)
+            try:
+                if action=="passport":
+                    result={"passport":await asyncio.to_thread(store.passport,actor),"dna":await asyncio.to_thread(store.dna,actor)}
+                elif action=="mission":
+                    m=await asyncio.to_thread(store.next_mission,actor)
+                    result={"mission":None if m is None else {"id":m.id,"title":m.title,"prompt":m.prompt,"choices":m.choices}}
+                elif action=="answer":
+                    result=await asyncio.to_thread(store.submit,actor,body.get("mission"),body.get("answer"))
+                elif action=="rooms":
+                    result={"rooms":await asyncio.to_thread(store.open_rooms)}
+                elif action in ("join","room","vote"):
+                    fn={"join":store.join_room,"room":store.room_status,"vote":store.vote_room}[action]
+                    args=(actor,body.get("code"),body.get("answer")) if action=="vote" else (actor,body.get("code"))
+                    if not isinstance(body.get("code"),str) or len(body["code"])>24:raise ValueError("Invalid room code.")
+                    result=await asyncio.to_thread(fn,*args)
+                elif action=="atlas":
+                    result={"findings":await asyncio.to_thread(store.atlas)}
+                elif action=="events":
+                    result={"events":await asyncio.to_thread(store.founder_events)}
+                elif action=="logout":
+                    await asyncio.to_thread(store.revoke_terminal,actor)
+                    result={"revoked":True}
+                else:return await error("Unknown member action.",404)
+            except (ValueError,TypeError):return await error("Action unavailable or invalid. Refresh and try again.",400)
+            return web.json_response(result)
+    for path in ("/","/app.js","/style.css"):app.router.add_get(path,static)
+    app.router.add_post("/api/{action}",handle)
+    return app
+
+async def start_terminal(store,static_root,check_member,host,port):
+    runner=web.AppRunner(app_for(store,static_root,check_member),access_log=None)
+    await runner.setup()
+    try:await web.TCPSite(runner,host,port).start()
+    except BaseException:
+        await runner.cleanup();raise
+    return runner
