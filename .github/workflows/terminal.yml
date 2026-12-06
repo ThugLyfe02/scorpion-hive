@@ -16,8 +16,16 @@ jobs:
       - run: npm install --ignore-scripts
       - run: npm test
       - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
       - uses: actions/upload-artifact@v4
         with:
           name: scorpion-terminal
           path: terminal/dist
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: terminal-browser-evidence
+          path: terminal/browser-evidence
           retention-days: 7

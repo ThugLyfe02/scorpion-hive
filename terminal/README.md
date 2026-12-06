@@ -4,3 +4,5 @@ A real SDK-connected Activity candidate and standalone browser practice experien
 
 ## V4 experience
 Three responsive workspaces: Black Swan with decision trail and branch map; Polymath using the canonical transfer catalog; practice passport with session-derived outcomes and optional unsigned JSON export. Answers are bundled for local learning; not an authoritative assessment or credential. The last 20 completed timelines are retained in memory only; reload clears the session. No OAuth, account sync, multiplayer, live model, analytics tracking or backend writes. Browser download support may vary inside Discord. CI validates pure engines and bundling; actual device and Discord embed testing remains required.
+
+Browser qualification: npm run build; npx playwright install chromium; npm run test:browser. CI runs standalone journeys at 1440, 390 and 320 pixels and uploads screenshots. Chromium viewport emulation is not physical iOS/Android or Discord transport testing.

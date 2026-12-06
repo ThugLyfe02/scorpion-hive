@@ -70,7 +70,7 @@ for(const b of document.querySelectorAll("[data-panel]"))b.addEventListener("cli
 el("launch").addEventListener("click",()=>panel("scenario"));
 el("to-transfer").addEventListener("click",()=>panel("transfer"));
 el("to-passport").addEventListener("click",()=>panel("passport"));
-el("restart").addEventListener("click",()=>{session=resetScenario(scenario,session);renderScenario();el("story").focus()});
+el("restart").addEventListener("click",()=>{session=resetScenario(scenario,session);renderScenario();el("story").setAttribute("tabindex","-1");el("story").focus()});
 el("export").addEventListener("click",()=>{
  try{
   const url=URL.createObjectURL(new Blob([JSON.stringify(receipt(session),null,2)],{type:"application/json"}));
