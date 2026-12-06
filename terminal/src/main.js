@@ -1,3 +1,4 @@
+import {initLinked} from "./linked.js";
 import {DiscordSDK} from "@discord/embedded-app-sdk";
 import scenario from "../../hive/community/scenarios.json";
 import transfer from "../../hive/community/transfer.json";
@@ -8,7 +9,7 @@ let session=newPractice(scenario);
 let activeTopic=transfer[0].id;
 const visited=()=>new Set([scenario.start,...session.trail.map(x=>x.to)]);
 function panel(name,focus=true){
- for(const n of ["scenario","transfer","passport"]){el("panel-"+n).hidden=n!==name}
+ for(const n of ["scenario","transfer","passport","linked"]){el("panel-"+n).hidden=n!==name}
  for(const b of document.querySelectorAll("[data-panel]"))b.setAttribute("aria-pressed",String(b.dataset.panel===name));
  render();
  if(focus)el("workspace").focus();
@@ -95,4 +96,5 @@ async function connect(){
   el("connection").textContent="Offline practice";el("details").textContent="Discord handshake unavailable. Practice still works.";
  }finally{clearTimeout(timer)}
 }
+initLinked();
 connect();
