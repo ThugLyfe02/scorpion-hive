@@ -341,3 +341,107 @@ def register(tree,guild,operators,store,grok=None):
         if not await begin(i,True):return
         ok,r=await call(i,store.impact_summary)
         if ok:await send(i," · ".join(f"{k.replace('_',' ').title()}: {v}" for k,v in r.items()))
+
+    @tree.command(name="enigma",description="Open a campaign-linked educational puzzle using its published code",guild=guild)
+    async def enigma(i:discord.Interaction,code:str):
+        if not await begin(i):return
+        ok,r=await call(i,store.open_campaign,str(i.user.id),code)
+        if not ok:return
+        m=r["mission"]
+        e=discord.Embed(title="ENIGMA // "+r["title"],description=m.prompt,color=GOLD)
+        for n,c in enumerate(m.choices):e.add_field(name=str(n),value=c,inline=False)
+        e.set_footer(text="Educational practice · no extra XP or financial reward")
+        await send(i,"Already answered." if r["answered"] else f"Use /enigma-answer code:{code} answer:0, 1 or 2.",embed=e)
+
+    @tree.command(name="enigma-answer",description="Record one answer to a campaign challenge",guild=guild)
+    async def enigma_answer(i:discord.Interaction,code:str,answer:app_commands.Range[int,0,2]):
+        if not await begin(i):return
+        ok,r=await call(i,store.answer_campaign,str(i.user.id),code,answer)
+        if ok:await send(i,("Correct. " if r["correct"] else "Learning opportunity. ")+r["explanation"]+(" Already recorded." if not r["new"] else ""))
+
+    @tree.command(name="campaign-create",description="Operator: publish a campaign code tied to an existing lesson",guild=guild)
+    async def campaign_create(i:discord.Interaction,code:str,mission:str,title:str):
+        if not await begin(i,True):return
+        ok,_=await call(i,store.create_campaign,code,mission,title)
+        if ok:await send(i,f"Campaign created. Invite viewers to initialize and use /enigma code:{code}.")
+
+    @tree.command(name="campaign-close",description="Operator: close a campaign without deleting its metrics",guild=guild)
+    async def campaign_close(i:discord.Interaction,code:str):
+        if not await begin(i,True):return
+        ok,_=await call(i,store.close_campaign,code)
+        if ok:await send(i,"Campaign closed; regular lessons remain available.")
+
+    @tree.command(name="campaign-metrics",description="Operator: measure campaign code opens and completed puzzles",guild=guild)
+    async def campaign_metrics(i:discord.Interaction,code:str):
+        if not await begin(i,True):return
+        ok,r=await call(i,store.campaign_metrics,code)
+        if ok:await send(i,f"Opened: {r['opened']} · Completed: {r['completed']} · Completed without prior catalog attempt at entry: {r['first_catalog_completions']} · Prior catalog attempt at entry: {r['prior_catalog_exposure']}. Code use, not verified Reel attribution.")
+
+    @tree.command(name="lesson-draft",description="Operator: author a lesson from a qualified consented contribution",guild=guild)
+    async def lesson_draft(i:discord.Interaction,contribution:int,title:str,prompt:str,option_a:str,option_b:str,option_c:str,answer:app_commands.Range[int,0,2],explanation:str):
+        if not await begin(i,True):return
+        ok,r=await call(i,store.draft_lesson,str(i.user.id),contribution,title,prompt,(option_a,option_b,option_c),answer,explanation)
+        if ok:await send(i,f"Draft #{r} recorded. A distinct reviewer must inspect and publish the exact digest.")
+
+    @tree.command(name="lesson-inspect",description="Operator: inspect exact lesson draft and source before approval",guild=guild)
+    async def lesson_inspect(i:discord.Interaction,lesson:int):
+        if not await begin(i,True):return
+        ok,r=await call(i,store.inspect_lesson,lesson)
+        if not ok:return
+        e=discord.Embed(title=r["title"],description=r["prompt"],color=GOLD)
+        for n,c in enumerate(r["choices"]):e.add_field(name=str(n),value=c,inline=False)
+        e.add_field(name="Answer and explanation",value=f"{r['answer']} · {r['explanation']}",inline=False)
+        e.add_field(name="Source claim",value=r["claim"],inline=False)
+        e.add_field(name="Source",value=r["evidence"],inline=False)
+        e.add_field(name="Exact SHA-256",value=r["digest"],inline=False)
+        await send(i,embed=e)
+
+    @tree.command(name="lesson-publish",description="Operator: independently approve an exact inspected lesson digest",guild=guild)
+    async def lesson_publish(i:discord.Interaction,lesson:int,digest:str):
+        if not await begin(i,True):return
+        ok,r=await call(i,store.publish_lesson,str(i.user.id),lesson,digest)
+        if ok:await send(i,"Lesson published." if r else "Already published.")
+
+    @tree.command(name="lesson-retire",description="Operator: retire a lesson without silently rewriting history",guild=guild)
+    async def lesson_retire(i:discord.Interaction,lesson:int):
+        if not await begin(i,True):return
+        ok,_=await call(i,store.retire_lesson,lesson)
+        if ok:await send(i,"Lesson retired from the active catalog.")
+
+    @tree.command(name="lab",description="Browse released community-authored educational lessons",guild=guild)
+    async def lab(i:discord.Interaction):
+        if not await begin(i):return
+        ok,rows=await call(i,store.lessons,str(i.user.id))
+        if not ok:return
+        e=discord.Embed(title="ANTIBODY // COMMUNITY LAB",color=GOLD)
+        for r in rows:e.add_field(name=f"#{r['id']} · {r['title']}",value=("Completed" if r["completed"] else "Available")+f" · Released <t:{int(r['published'])}:D>",inline=False)
+        if not rows:e.description="No released, consented lessons yet."
+        await send(i,"Use /lab-play lesson:<number>.",embed=e)
+
+    @tree.command(name="lab-play",description="Play a released human-reviewed educational lesson",guild=guild)
+    async def lab_play(i:discord.Interaction,lesson:int):
+        if not await begin(i):return
+        ok,r=await call(i,store.play_lesson,str(i.user.id),lesson)
+        if not ok:return
+        e=discord.Embed(title=r["title"],description=r["prompt"],color=GOLD)
+        for n,c in enumerate(r["choices"]):e.add_field(name=str(n),value=c,inline=False)
+        await send(i,f"Use /lab-answer lesson:{lesson} answer:0, 1 or 2.",embed=e)
+
+    @tree.command(name="lab-answer",description="Complete a community lesson without minting repeat XP",guild=guild)
+    async def lab_answer(i:discord.Interaction,lesson:int,answer:app_commands.Range[int,0,2]):
+        if not await begin(i):return
+        ok,r=await call(i,store.answer_lesson,str(i.user.id),lesson,answer)
+        if ok:await send(i,("Correct. " if r["correct"] else "Learning opportunity. ")+r["explanation"]+(" Already recorded." if not r["new"] else ""))
+
+    @tree.command(name="evolution-metrics",description="Operator: inspect paired learning outcomes and published lessons",guild=guild)
+    async def evolution_metrics(i:discord.Interaction):
+        if not await begin(i,True):return
+        ok,r=await call(i,store.evolution_metrics)
+        if not ok:return
+        e=discord.Embed(title="RESONANCE // LEARNING EVIDENCE",color=GOLD)
+        e.add_field(name="Active community lessons",value=str(r["active_lessons"]))
+        e.add_field(name="Lesson completions",value=str(r["lesson_completions"]))
+        p=r["paired"]
+        e.add_field(name="First review pairs",value=f"{p['pairs']} pairs · {p['participants']} participants\nInitial correct: {p['initial_correct']} · Review correct: {p['review_correct']}\nImproved: {p['improved']} · Regressed: {p['regressed']}" if p["pairs"] is not None else "Suppressed until at least five participants have paired records.",inline=False)
+        e.set_footer(text="Repeated-question practice, selected returners, descriptive only; not causal evidence.")
+        await send(i,embed=e)

@@ -17,6 +17,10 @@ class Adaptive(Community):
             CREATE TABLE IF NOT EXISTS reviews(
               actor TEXT REFERENCES profiles(actor) ON DELETE CASCADE, mission TEXT,
               stage INTEGER NOT NULL, due REAL NOT NULL, PRIMARY KEY(actor,mission));
+            CREATE TABLE IF NOT EXISTS review_first_events(
+              actor TEXT REFERENCES profiles(actor) ON DELETE CASCADE, mission TEXT,
+              correct INTEGER NOT NULL CHECK(correct IN(0,1)), occurred REAL NOT NULL,
+              PRIMARY KEY(actor,mission));
             CREATE TABLE IF NOT EXISTS scenario_runs(
               actor TEXT REFERENCES profiles(actor) ON DELETE CASCADE, scenario TEXT,
               node TEXT NOT NULL, revision INTEGER NOT NULL, risk INTEGER NOT NULL,
@@ -68,6 +72,10 @@ class Adaptive(Community):
             due=self.clock()+REVIEW_DAYS[stage]*86400
             db.execute("""INSERT INTO reviews VALUES(?,?,?,?) ON CONFLICT(actor,mission)
               DO UPDATE SET stage=excluded.stage,due=excluded.due""",(actor,mission,stage,due))
+            # Historical reviews before V3 cannot be reconstructed. Record only a true first review.
+            if not r:
+                db.execute("INSERT INTO review_first_events VALUES(?,?,?,?)",
+                           (actor,mission,int(correct),self.clock()))
             return {"correct":correct,"due":due,"explanation":m.explanation}
 
     @staticmethod
