@@ -4,6 +4,7 @@ import discord
 from discord import app_commands
 from .catalog import DIVISIONS
 from .navigation import ActionView
+from .collective import SKILLS
 
 GOLD = 0xD4AF37
 NO_MENTIONS = discord.AllowedMentions.none()
@@ -460,9 +461,9 @@ def register(tree,guild,operators,store,grok=None):
         return ActionView(i.user.id,guild.id,[
             ("Play mission",mission.callback),("Adaptive review",adaptive.callback),
             ("Black Swan",black_swan.callback),("Passport",passport.callback),
-            ("My debrief",debrief.callback),("Community lab",lab.callback),
+            ("Transfer challenge",transfer.callback),("Community lab",lab.callback),
             ("Forecasts",forecasts.callback),("Research ledger",research_ledger.callback),
-            ("Collective progress",progress.callback),("My contributions",contributions.callback)])
+            ("Collaborate",collaboration.callback),("More experiences",more.callback)])
 
     @tree.command(name="nexus",description="Open the private Scorpion community home and interactive navigation",guild=guild)
     async def nexus(i:discord.Interaction):
@@ -476,5 +477,135 @@ def register(tree,guild,operators,store,grok=None):
             return await send(i,embed=e,view=v)
         e=passport_embed(p)
         e.title="NEXUS // YOUR INTELLIGENCE HUB"
-        e.add_field(name="Explore",value="Play, practice, investigate, forecast or inspect reviewed findings. Use /enigma with a creator's campaign code.",inline=False)
+        e.add_field(name="01 · Play",value="Try your next mission or a Black Swan scenario.",inline=True)
+        e.add_field(name="02 · Evolve",value="Apply a concept in a transfer challenge or review.",inline=True)
+        e.add_field(name="03 · Contribute",value="Explore research, collaborators and the community lab.",inline=True)
         await send(i,embed=e,view=member_menu(i))
+
+    @tree.command(name="nexus-more",description="Explore more community experiences and your contribution history",guild=guild)
+    async def more(i:discord.Interaction):
+        if not await begin(i):return
+        ok,_=await call(i,store.passport,str(i.user.id))
+        if not ok:return
+        e=discord.Embed(title="NEXUS // EXPLORE",color=GOLD,description="Discover what you have contributed, how the community is progressing, and where you can learn next.")
+        e.add_field(name="Challenge the Council",value="Use /spectrum with a completed catalog mission ID for two AI perspectives, when enabled.",inline=False)
+        e.add_field(name="Creator puzzle",value="Use /enigma with a campaign code shared by Ryan.",inline=False)
+        await send(i,embed=e,view=ActionView(i.user.id,guild.id,[
+            ("Personal debrief",debrief.callback),("Collective progress",progress.callback),
+            ("My contributions",contributions.callback),("Delivery tracker",delivery.callback),
+            ("Share passport",share.callback),("Calibration",calibration.callback),
+            ("Intelligence home",nexus.callback)]))
+
+    @tree.command(name="transfer",description="Apply a previously studied concept to a different problem",guild=guild)
+    async def transfer(i:discord.Interaction):
+        if not await begin(i):return
+        ok,q=await call(i,store.transfer_next,str(i.user.id))
+        if not ok:return
+        if not q:return await send(i,"No new transfer assessment is unlocked. Complete foundational missions first.",view=member_menu(i))
+        e=discord.Embed(title="POLYMATH // KNOWLEDGE TRANSFER",description=q["prompt"],color=GOLD)
+        for n,c in enumerate(q["choices"]):e.add_field(name=str(n),value=c,inline=False)
+        e.set_footer(text="A different question tests application, not recall · no repeat XP")
+        await send(i,embed=e,view=choices_view(i,q["choices"],lambda interaction,n:transfer_answer.callback(interaction,q["id"],n)))
+
+    @tree.command(name="transfer-answer",description="Record one answer to a knowledge transfer assessment",guild=guild)
+    async def transfer_answer(i:discord.Interaction,question:str,answer:app_commands.Range[int,0,2]):
+        if not await begin(i):return
+        ok,r=await call(i,store.transfer_answer,str(i.user.id),question,answer)
+        if ok:
+            e=discord.Embed(title="POLYMATH // DEBRIEF",description=("Correct. " if r["correct"] else "Learning opportunity. ")+r["explanation"],color=GOLD)
+            await send(i,embed=e,view=ActionView(i.user.id,guild.id,[("Next transfer",transfer.callback),("Play mission",mission.callback),("Home",nexus.callback)]))
+
+    @tree.command(name="collaboration-opt-in",description="Offer one topic and seek another; identity revealed only on mutual consent",guild=guild)
+    @app_commands.choices(offer=[app_commands.Choice(name=x.title(),value=x) for x in SKILLS],seek=[app_commands.Choice(name=x.title(),value=x) for x in SKILLS])
+    async def collaboration_opt_in(i:discord.Interaction,offer:app_commands.Choice[str],seek:app_commands.Choice[str],consent:bool=False):
+        if not await begin(i):return
+        if not consent:return await send(i,"Opt-in is optional. Mutual approval reveals your Discord handle to the matched member; changing topics or opting out revokes future display. Run again with consent:true.")
+        ok,_=await call(i,store.collaboration_set,str(i.user.id),offer.value,seek.value)
+        if ok:await send(i,"Your collaboration preferences are saved.",view=ActionView(i.user.id,guild.id,[("Find matches",collaboration.callback),("Home",nexus.callback)]))
+
+    @tree.command(name="collaboration-off",description="Withdraw collaboration visibility and pending introductions",guild=guild)
+    async def collaboration_off(i:discord.Interaction):
+        if not await begin(i):return
+        ok,_=await call(i,store.collaboration_off,str(i.user.id))
+        if ok:await send(i,"Collaboration withdrawn. Previously shared identities cannot be recalled.")
+
+    async def request_match(i,peer):
+        if not await begin(i):return
+        ok,mutual=await call(i,store.collaboration_request,str(i.user.id),peer)
+        if ok:await send(i,f"Mutual introduction: <@{peer}>. You decide whether to contact them." if mutual else "Request recorded privately. Identity stays hidden until mutual approval.",view=ActionView(i.user.id,guild.id,[("Refresh matches",collaboration.callback),("Home",nexus.callback)]))
+
+    @tree.command(name="collaboration",description="Discover mutually complementary, opt-in learning partners",guild=guild)
+    async def collaboration(i:discord.Interaction):
+        if not await begin(i):return
+        try:rows=await asyncio.to_thread(store.collaboration_matches,str(i.user.id))
+        except ValueError as exc:return await send(i,str(exc)+" Use /collaboration-opt-in to choose topics.")
+        e=discord.Embed(title="CONSTELLATION // COLLABORATION",color=GOLD,description="Matches use only your declared offer and seek topics, not external profiling. No unsolicited notifications.")
+        actions=[]
+        # Prioritize incoming requests and mutual matches; cap display at five.
+        for n,r in enumerate(sorted(rows,key=lambda r:(not r["mutual"],not r["incoming"]))[:5],1):
+            label=f"Match {n}"
+            status=f"Mutual: <@{r['peer']}>" if r["mutual"] else "Incoming request" if r["incoming"] else "Requested" if r["requested"] else "Complementary topics"
+            e.add_field(name=label,value=status,inline=False)
+            if not r["mutual"] and not r["requested"]:
+                actions.append((f"Accept {label}" if r["incoming"] else f"Request {label}",lambda interaction,peer=r["peer"]:request_match(interaction,peer)))
+        if not rows:e.description+="\nNo complementary matches yet."
+        actions.extend([("Opt out",collaboration_off.callback),("Home",nexus.callback)])
+        await send(i,embed=e,view=ActionView(i.user.id,guild.id,actions))
+
+    @tree.command(name="delivery",description="Track reviewed engineering requests you submitted",guild=guild)
+    async def delivery(i:discord.Interaction):
+        if not await begin(i):return
+        ok,rows=await call(i,store.my_delivery,str(i.user.id))
+        if not ok:return
+        e=discord.Embed(title="FORGE LIVE // YOUR IDEAS IN MOTION",color=GOLD,description="Operator-attested engineering progress; links may require repository access.")
+        for r in rows:
+            links="\n".join(r[k] for k in ("issue_url","pr_url","release_url") if r[k])
+            e.add_field(name=f"Request #{r['id']} · {r['category']}",value=r["state"].upper()+("\n"+links if links else ""),inline=False)
+        if not rows:e.description+="\nNo requests yet. Use /feedback to submit one."
+        await send(i,embed=e)
+
+    @tree.command(name="delivery-advance",description="Operator: record reviewed engineering progress with an exact HIVE artifact",guild=guild)
+    @app_commands.choices(state=[app_commands.Choice(name=x.title(),value=x) for x in ("accepted","issue","pr","released","declined")])
+    async def delivery_advance(i:discord.Interaction,feedback:int,state:app_commands.Choice[str],artifact:str=""):
+        if not await begin(i,True):return
+        ok,r=await call(i,store.delivery_advance,feedback,state.value,artifact or None)
+        if ok:await send(i,"Transition recorded; artifact and release are operator-attested." if r else "Already recorded.")
+
+    @tree.command(name="echo-draft",description="Operator: prepare a reviewable content draft from a consented finding",guild=guild)
+    async def echo(i:discord.Interaction,contribution:int):
+        if not await begin(i,True):return
+        ok,r=await call(i,store.echo_draft,contribution)
+        if not ok:return
+        e=discord.Embed(title="ECHO // EDITORIAL DRAFT",description=r["intro"],color=GOLD)
+        e.add_field(name="Member claim (not established fact)",value=r["claim"],inline=False)
+        e.add_field(name="Evidence supplied",value=r["evidence"],inline=False)
+        e.set_footer(text=r["caution"])
+        await send(i,embed=e)
+
+    @tree.command(name="feature-evidence",description="Operator: inspect observed activity by feature and contribution reuse",guild=guild)
+    async def feature_evidence(i:discord.Interaction):
+        if not await begin(i,True):return
+        ok,r=await call(i,store.feature_evidence)
+        if not ok:return
+        e=discord.Embed(title="SINGULARITY // FEATURE EVIDENCE",color=GOLD,description="Observed action counts have different denominators. Do not infer comparative effectiveness or automatically retire features.")
+        for k,v in r.items():e.add_field(name=k.title(),value=str(v))
+        ok,impact=await call(i,store.leverage)
+        if not ok:return
+        e.add_field(name="ARCHIMEDES // Intellectual leverage",value="\n".join(f"{k.replace('_',' ')}: {v}" for k,v in impact.items()),inline=False)
+        ok,rows=await call(i,store.transfer_metrics)
+        if not ok:return
+        e.add_field(name="POLYMATH // Transfer evidence",value="\n".join(f"{x['topic']}: {x['correct']}/{x['n']} transfer; {x['initial_correct']}/{x['n']} initial" for x in rows) or "Insufficient paired records (minimum five per topic).",inline=False)
+        await send(i,embed=e)
+
+    @tree.command(name="spectrum",description="Compare two Grok educational perspectives on a completed lesson",guild=guild)
+    async def spectrum(i:discord.Interaction,mission:str,consent:bool=False):
+        if not await begin(i):return
+        if not grok:return await send(i,"Grok is disabled. No AI response has been generated.")
+        if not consent:return await send(i,"Two separate Grok requests use only the fixed catalog lesson, not your identity or messages. This consumes both daily member requests. Run with consent:true.")
+        ok,rows=await call(i,grok.spectrum,str(i.user.id),mission)
+        if not ok:return
+        e=discord.Embed(title="SPECTRUM // COMPETING PERSPECTIVES",color=GOLD,description="Two isolated prompts to the same model; not statistically independent or independently verified.")
+        for r in rows:
+            e.add_field(name=r["role"].upper(),value=(r["text"][:950] if r["text"] else "Provider unavailable; no fabricated response."),inline=False)
+        e.set_footer(text="Compare assumptions and evidence. Educational commentary, not live market advice.")
+        await send(i,embed=e)

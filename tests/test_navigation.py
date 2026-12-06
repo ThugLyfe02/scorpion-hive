@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 import discord
 from discord import app_commands
-from hive.community.evolution import Evolution
+from hive.community.collective import Collective
 from hive.community.discord_ui import register
 from hive.community.navigation import ActionView
 
@@ -17,7 +17,7 @@ def interaction(actor=456,guild=123,bot=False):
 class NavigationTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         d=tempfile.TemporaryDirectory();self.addCleanup(d.cleanup)
-        self.store=Evolution(Path(d.name)/"db")
+        self.store=Collective(Path(d.name)/"db")
         self.client=discord.Client(intents=discord.Intents.none())
         self.tree=app_commands.CommandTree(self.client)
         self.guild=discord.Object(id=123)
