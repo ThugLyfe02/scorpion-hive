@@ -18,6 +18,9 @@ def main():
     class HiveClient(discord.Client):
         terminal_runner = None
         async def setup_hook(self):
+            expected=os.environ.get("HIVE_EXPECTED_APPLICATION_ID","").strip()
+            if expected and (self.user is None or str(self.user.id)!=expected):
+                raise RuntimeError("Bot identity does not match the configured application; refusing startup.")
             # discord.ui.View construction requires a running event loop.
             if community is not None and launch_channel:
                 from hive.community.launch import register_launch

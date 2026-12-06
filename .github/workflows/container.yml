@@ -11,3 +11,6 @@ jobs:
       - run: docker run --rm --entrypoint python hive-ci -c "from pathlib import Path; import os; assert os.getuid()!=0; assert all((Path('/app/terminal/dist')/n).is_file() for n in ('index.html','app.js','style.css'))"
       - run: cp .env.example .env
       - run: docker compose -f compose.yaml -f compose.terminal.yaml config --no-interpolate --no-env-resolution
+      - run: |
+          docker compose -f compose.yaml -f compose.scorpion.yaml config --format json | python -c 'import json,sys; e=json.load(sys.stdin)["services"]["hive"]["environment"]; assert e["DISCORD_GUILD_ID"]=="1327179093078310993"; assert e["HIVE_LAUNCH_CHANNEL_ID"]=="1579174019540717609"; assert set(e["HIVE_OPERATOR_IDS"].split(","))=={"308136688167944192","862166315522195456"}; assert e["HIVE_COMMUNITY_ENABLED"]=="true"; assert e["HIVE_GROK_ENABLED"]=="false"; assert e["HIVE_TERMINAL_ENABLED"]=="false"; assert e["HIVE_EXPECTED_APPLICATION_ID"]=="1578104245343752202"; assert not e["DISCORD_BOT_TOKEN"]'
+          docker compose -f compose.yaml -f compose.scorpion.yaml -f compose.terminal.yaml config --format json | python -c 'import json,sys; s=json.load(sys.stdin)["services"]["hive"]; assert s["environment"]["HIVE_TERMINAL_ENABLED"]=="true"; assert s["ports"][0]["host_ip"]=="127.0.0.1"'
