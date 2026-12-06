@@ -28,6 +28,10 @@ def app_for(store,static_root,check_member):
     app.middlewares.append(security)
     # Limit expensive membership checks and reject unexpected action names before authentication.
 
+    async def health(request):
+        ready=all((root/name).is_file() for name in ("index.html","app.js","style.css"))
+        return web.json_response({"ready":ready},status=200 if ready else 503)
+
     async def static(request):
         name={"/":"index.html","/app.js":"app.js","/style.css":"style.css"}[request.path]
         path=root/name
@@ -87,6 +91,7 @@ def app_for(store,static_root,check_member):
             except (ValueError,TypeError):return await error("Action unavailable or invalid. Refresh and try again.",400)
             return web.json_response(result)
     for path in ("/","/app.js","/style.css"):app.router.add_get(path,static)
+    app.router.add_get("/healthz",health)
     app.router.add_post("/api/{action}",handle)
     return app
 

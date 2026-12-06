@@ -1,0 +1,62 @@
+"""Persistent, guild-scoped public navigation; member actions remain ephemeral."""
+import discord
+from discord import app_commands
+from urllib.parse import urlsplit
+
+def terminal_url(value):
+    if not value:return None
+    if any(c.isspace() for c in value) or len(value)>300:raise ValueError("Invalid Terminal URL.")
+    u=urlsplit(value)
+    if u.scheme!="https" or not u.hostname or u.username or u.password or u.query or u.fragment or u.path not in ("","/"):
+        raise ValueError("Terminal URL must be an HTTPS origin.")
+    return "https://"+u.netloc+"/"
+
+ACTIONS=(("Enter NEXUS","nexus"),("Explore Black Swan","black-swan"),
+         ("Join War Room","war-rooms"),("My passport","passport"),
+         ("Founder's Table","founders-table"))
+
+class LaunchPanel(discord.ui.View):
+    def __init__(self,tree,guild,channel_id,url=None):
+        super().__init__(timeout=None)
+        self.guild_id,self.channel_id=guild.id,channel_id
+        for n,(label,name) in enumerate(ACTIONS):
+            b=discord.ui.Button(label=label,custom_id="hive:launch:v1:"+name,
+                style=discord.ButtonStyle.primary if n==0 else discord.ButtonStyle.secondary,row=0)
+            async def action(i,name=name):
+                if not self.authorized(i):
+                    await i.response.send_message("This panel is not available here.",ephemeral=True);return
+                cmd=tree.get_command(name,guild=guild)
+                if cmd is None:
+                    await i.response.send_message("Experience unavailable.",ephemeral=True);return
+                await cmd.callback(i)
+            b.callback=action
+            self.add_item(b)
+        if url:self.add_item(discord.ui.Button(label="Open Intelligence Terminal",url=terminal_url(url),row=1))
+    def authorized(self,i):
+        return i.guild_id==self.guild_id and i.channel_id==self.channel_id and not i.user.bot
+    async def interaction_check(self,i):
+        if self.authorized(i):return True
+        await i.response.send_message("This panel is not available here.",ephemeral=True)
+        return False
+
+def panel_embed(url=None):
+    e=discord.Embed(title="SCORPION // ENTER NEXUS",color=0xD4AF37,
+        description="Think beyond the obvious. Explore fictional market scenarios, build your research passport, and contribute evidence-backed discoveries.")
+    e.add_field(name="01 — Discover",value="Enter NEXUS and choose your division. Your profile is optional and private by default.",inline=False)
+    e.add_field(name="02 — Challenge",value="Complete a mission or explore Black Swan. Join an announced War Room to collaborate.",inline=False)
+    e.add_field(name="03 — Evolve",value="Your official record follows you across the bot and linked Terminal when enabled.",inline=False)
+    if not url:e.add_field(name="Terminal",value="Web launch is not configured. All bot-native experiences remain available.",inline=False)
+    e.set_footer(text="Educational community · no guaranteed returns · no real trading")
+    return e
+
+def register_launch(tree,guild,operators,channel_id,url):
+    """Publish only in one explicitly configured channel and only on operator request."""
+    view=LaunchPanel(tree,guild,channel_id,url)
+    @tree.command(name="hive-launch-panel",description="Operator: post the public NEXUS entry panel in the configured channel",guild=guild)
+    async def publish(i:discord.Interaction,confirm:bool=False):
+        if i.guild_id!=guild.id or i.user.bot or i.user.id not in operators or i.channel_id!=channel_id:
+            await i.response.send_message("Not authorized in this channel.",ephemeral=True);return
+        if not confirm:
+            await i.response.send_message("Run with confirm:true to publish one public panel here.",ephemeral=True);return
+        await i.response.send_message(embed=panel_embed(url),view=view,allowed_mentions=discord.AllowedMentions.none())
+    return view

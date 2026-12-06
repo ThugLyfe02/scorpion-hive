@@ -18,3 +18,11 @@ Publish the same service through a controlled HTTPS reverse proxy on an existing
 Founder events are an internal board, not native Discord Scheduled Events. Atlas includes consented findings and active lessons, no private links. DNA reports individual sample counts, not a validated aptitude score. Cooperative votes are educational, not capital decisions. Room status is refreshed manually. No real historical market data, live AI opponent or autonomous agent fleet supplied.
 
 CI includes a real HTTP + two Chromium browser-context fixture using temporary profiles and a fake guild-membership verifier. It validates the same production member API, browser code and database, including cross-surface score state, account isolation, shared room refresh, token replay denial and no browser storage. This is not authenticated Discord transport or actual membership verification.
+
+
+## Bundled launch and persistent entry panel
+The Dockerfile now builds the canonical Terminal assets in a separate Node stage and bundles them into the non-root Python runtime. No local Node installation or dist bind mount is required. Use:
+    docker compose -f compose.yaml -f compose.terminal.yaml run --rm --build hive python -m hive.doctor
+    docker compose -f compose.yaml -f compose.terminal.yaml up --build -d
+    docker compose -f compose.yaml -f compose.terminal.yaml logs -f hive
+Set HIVE_LAUNCH_CHANNEL_ID to the existing #start-here channel. Set HIVE_TERMINAL_PUBLIC_URL only after the HTTPS same-origin reverse proxy is genuinely available. The configured operator explicitly runs /hive-launch-panel confirm:true inside that channel. One public panel is posted per invocation; pin it manually. Its persistent buttons are registered on startup, check guild/channel and delegate to the existing member handlers. If replacing it, remove the older post manually. No broad channel/role permissions, unsolicited messages, or automatic posting. Bot-only deployment works before the URL exists. For users not enrolled, Enter NEXUS is the first step. Guild command sync is logged without printing tokens. Local health endpoint /healthz reports bundled asset presence and HTTP availability, not actual Discord readiness.

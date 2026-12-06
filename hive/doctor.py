@@ -17,6 +17,20 @@ def report(env):
             "operator_ids_format":bool(operators) and all(snowflake(x) for x in operators),
             "grok_requires_community":not grok or community,
             "grok_configuration":not grok or (present("XAI_API_KEY") and bool(re.fullmatch(r"grok-[a-zA-Z0-9.-]{1,80}",env.get("HIVE_GROK_MODEL",""))) and quota)}
+    terminal=env.get("HIVE_TERMINAL_ENABLED","false").lower()=="true"
+    launch=env.get("HIVE_LAUNCH_CHANNEL_ID","").strip()
+    url=env.get("HIVE_TERMINAL_PUBLIC_URL","")
+    checks["terminal_requires_community"]=not terminal or community
+    checks["launch_channel_format"]=not launch or (community and snowflake(launch))
+    if url:
+        from hive.community.launch import terminal_url
+        try:checks["terminal_public_url"]=bool(terminal_url(url)) and terminal
+        except ValueError:checks["terminal_public_url"]=False
+    if terminal:
+        root=Path(env.get("HIVE_TERMINAL_ROOT","/app/terminal/dist"))
+        checks["terminal_build_present"]=all((root/n).is_file() for n in ("index.html","app.js","style.css"))
+        try:checks["terminal_port"]=1<=int(env.get("HIVE_TERMINAL_PORT","8080"))<=65535
+        except ValueError:checks["terminal_port"]=False
     path=Path(env.get("HIVE_DB_PATH","hive.sqlite3"))
     checks["data_directory_writable"]=path.parent.is_dir() and os.access(path.parent,os.W_OK)
     for dbpath in (path,path.with_name("community.sqlite3")):

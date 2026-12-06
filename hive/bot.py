@@ -1,6 +1,9 @@
 """Guild-scoped Discord gateway; only explicit slash commands."""
 import os
 import asyncio
+import logging
+
+log = logging.getLogger(__name__)
 from pathlib import Path
 import discord
 from discord import app_commands
@@ -20,7 +23,7 @@ def main():
                     await self.terminal_runner.cleanup()
                     self.terminal_runner=None
             finally:await super().close()
-    client = HiveClient(intents=discord.Intents.none())
+    client = HiveClient(intents=discord.Intents(guilds=True))
     tree = app_commands.CommandTree(client)
 
     def allowed(interaction):
@@ -81,6 +84,11 @@ def main():
         register(tree, guild, operators, community, grok)
         register_linked(tree,guild,operators,community,terminal_enabled)
         register_research(tree,guild,operators,community,grok)
+        launch_channel = os.environ.get("HIVE_LAUNCH_CHANNEL_ID","").strip()
+        if launch_channel:
+            from hive.community.launch import register_launch,terminal_url
+            view=register_launch(tree,guild,operators,int(launch_channel),terminal_url(os.environ.get("HIVE_TERMINAL_PUBLIC_URL","")))
+            client.add_view(view)
     elif terminal_enabled:
         raise ValueError('Linked Terminal requires community enabled.')
 
@@ -89,8 +97,9 @@ def main():
     async def on_ready():
         nonlocal synced
         if not synced:
-            await tree.sync(guild=guild)
+            registered=await tree.sync(guild=guild)
             synced = True
+            log.info("Guild command sync succeeded: %d commands",len(registered))
         if terminal_enabled and client.terminal_runner is None:
             from hive.community.terminal_api import start_terminal
             async def check_member(actor):
@@ -103,6 +112,7 @@ def main():
                 os.environ.get("HIVE_TERMINAL_ROOT","/app/terminal/dist"),check_member,
                 os.environ.get("HIVE_TERMINAL_BIND","127.0.0.1"),int(os.environ.get("HIVE_TERMINAL_PORT","8080")))
 
+    logging.basicConfig(level=logging.INFO,format="%(levelname)s %(name)s %(message)s")
     client.run(os.environ["DISCORD_BOT_TOKEN"], log_handler=None)
 
 if __name__ == "__main__":

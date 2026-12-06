@@ -1,4 +1,4 @@
-# Run only after building terminal/dist and configuring .env. Exposes loopback only.
+# Bundled frontend and backend; expose only loopback. External HTTPS proxy is separate.
 services:
   hive:
     environment:
@@ -8,5 +8,9 @@ services:
       HIVE_TERMINAL_ROOT: /app/terminal/dist
     ports:
       - "127.0.0.1:8080:8080"
-    volumes:
-      - ./terminal/dist:/app/terminal/dist:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz',timeout=3).close()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
