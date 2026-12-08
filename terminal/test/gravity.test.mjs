@@ -20,11 +20,22 @@ test("track gates must be collected in order; two laps and bounded ghost record"
 test("both circuits can be driven to completion using continuous thrust",()=>{
  for(let i=0;i<TRACKS.length;i++){
   const r=createRace(i);
+  // Follow the curved centerline using 8 waypoints per gate. A straight
+  // chord driven at full thrust can collide on the narrow circuit.
+  let waypoint=1;
   for(let n=0;n<12000&&r.status==="racing";n++){
-   const target=gate(r.track,r.next%8),dx=target.x-r.x-r.vx*.22,dy=target.y-r.y-r.vy*.22;
-   stepRace(r,{right:dx>8,left:dx< -8,down:dy>8,up:dy< -8,brake:Math.hypot(dx,dy)<40});
+   let target=gate(r.track,waypoint/8);
+   if(Math.hypot(target.x-r.x,target.y-r.y)<9&&waypoint<128){waypoint++;target=gate(r.track,waypoint/8)}
+   const dx=target.x-r.x-r.vx*.16,dy=target.y-r.y-r.vy*.16;
+   stepRace(r,{right:dx>2,left:dx< -2,down:dy>2,up:dy< -2,brake:true});
   }
   assert.equal(r.status,"finished",r.track.name+" gates "+r.passed);
-  assert.ok(onTrack(r.track,r.x,r.y));
+  assert.ok(onTrack(r.track,r.x,r.y));assert.equal(r.hits,0);
  }
+});
+
+test("gate spans the track width and an infield position cannot qualify",()=>{
+ const r=createRace(1),g=gate(r.track,1);
+ r.x=480+(g.x-480)*.90;r.y=320+(g.y-320)*.90;stepRace(r);assert.equal(r.passed,1);
+ const next=gate(r.track,2);r.x=480+(next.x-480)*.5;r.y=320+(next.y-320)*.5;stepRace(r);assert.equal(r.passed,1);
 });

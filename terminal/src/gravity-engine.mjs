@@ -21,7 +21,10 @@ export function createRace(index=0){
 }
 function progress(r){
  const g=gate(r.track,r.next%8);
- if(Math.hypot(r.x-g.x,r.y-g.y)>34)return;
+ // A gate spans the entire legal track width, matching the rendered line.
+ const angle=Math.atan2((r.y-CY)/r.track.ry,(r.x-CX)/r.track.rx);
+ const delta=Math.atan2(Math.sin(angle-g.angle),Math.cos(angle-g.angle));
+ if(Math.abs(delta)>.045||!onTrack(r.track,r.x,r.y))return;
  r.passed++;r.next++;
  if(r.passed===8){r.lap=2}
  if(r.passed===16)r.status="finished";

@@ -25,3 +25,5 @@ hardware acceptance remain separate deployment work. No claim of 3D, real
 physics fidelity, measured frame rate or community engagement improvement.
 
 Additional polish: original optional synthesized sound cues, fullscreen where supported, local sector best and extraction report, and finite-geometry checks across every renderer including boss phases. No audio plays automatically. Browser focus loss or leaving RIFT disables sound. Local session times are not verified scores.
+
+Full-path qualification initially exposed a third-sector defeat and a narrow racing circuit controller stuck before its first gate. Gameplay now restores one integrity point per newly collected core, capped by loadout, and race gate qualification spans the rendered track width. The regression pilot follows a curved centerline rather than attempting straight chords at full thrust. Original failure remains in GitHub Actions history. Full traversal tests require real engine inputs, without teleporting or disabling damage.

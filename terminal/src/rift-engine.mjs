@@ -112,7 +112,7 @@ export function step(g,input={}){
   if(near(p,d,24))hurt(g,fast);
   if(g.status==="lost")return g;
  }
- g.map.cores.forEach((c,i)=>{if(!g.collected.has(i)&&near(p,c,23)){g.collected.add(i);effect(g,"core",c.x,c.y)}});
+ g.map.cores.forEach((c,i)=>{if(!g.collected.has(i)&&near(p,c,23)){g.collected.add(i);p.hp=Math.min(p.maxHp,p.hp+1);effect(g,"core",c.x,c.y)}});
  bossTick(g,fast);
  if(g.status==="lost")return g;
  if(g.collected.size===g.map.cores.length&&(!g.boss||g.boss.hp===0)&&near(p,g.map.exit,24))g.status="won";

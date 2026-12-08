@@ -96,3 +96,11 @@ test("physical traversal reaches all sectors using held inputs, no teleport or i
   go(g.map.exit);assert.equal(g.status,"won",g.map.name);
  }
 });
+
+test("cores restore one integrity point once, never above the selected loadout maximum",()=>{
+ const g=createGame(0,"aegis");g.drones=[];g.player.hp=2;
+ Object.assign(g.player,g.map.cores[0]);step(g);assert.equal(g.player.hp,3);
+ step(g);assert.equal(g.player.hp,3);
+ Object.assign(g.player,g.map.cores[1]);step(g);assert.equal(g.player.hp,4);
+ Object.assign(g.player,g.map.cores[2]);step(g);assert.equal(g.player.hp,4);
+});
