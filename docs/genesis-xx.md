@@ -32,3 +32,6 @@ Six districts unlock two-stage original narrative chapters after current evidenc
 Cross-language map contract qualification generates 512 deterministic cases in Python and compares browser JavaScript acceptance, normalized geometry and graph statistics. The socket integration test interrupts a real loopback WebSocket, rejects another account's resume attempt and checks position and input reset on the original session. Browser qualification exercises an unlocked civic chapter with synthetic profiles. No real Discord or internet transport test.
 
 The first real close-frame resume regression failed: the iterator-based WebSocket receiver suppressed the explicit close frame before classification. The receiver now handles CLOSE explicitly with autoclose disabled and closes only after cleanup, preserving only the allowed interrupted-session lease. Normal intentional leave, policy recheck failure, malformed input, or revocation never preserves a slot. The failed run remains visible in CI history.
+
+## Cinema
+Three original procedural SVG scenes depict signal discovery, source dependencies and the six civic institutions. Animated orbits, signal paths and skyline, reduced-motion fallback, captions and existing optional sound. Direct Metropolis entry from final transmission. No external art, film, model, automatic playback or synchronized multiplayer narrative.

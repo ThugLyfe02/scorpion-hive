@@ -364,7 +364,7 @@ export function initLinked(launchWorld,applyAvatar,launchMap,studioDraft){
   content.append(action("Oracle archive",oracle));
  }
  const world=worldExperiences({api,content,heading,make,action,stopLive});
- const cinema=cinemaExperience({content,heading,make,action,stopLive,enterCity:world.civilization});
+ const cinema=cinemaExperience({content,heading,make,action,stopLive,enterCity:world.civilization,enterMetropolis:async()=>metropolis()});
  const odyssey=odysseyExperiences({api,content,heading,make,action,run,stopLive,
   destinations:{missions:mission,vault,multiverse,oracle,tribunal:world.tribunal,expedition:expeditions}});
  async function triad(){

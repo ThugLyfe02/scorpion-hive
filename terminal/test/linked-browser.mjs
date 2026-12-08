@@ -189,6 +189,8 @@ try{
  await p1.getByRole("button",{name:"Hide my alias",exact:true}).waitFor();
  await p1.getByRole("button",{name:"HIVE Cinema",exact:true}).click();
  await p1.getByRole("heading",{name:"FIRST SIGNAL",exact:true}).waitFor();
+ await p1.locator(".cinema-art").waitFor();
+ await p1.screenshot({path:"browser-evidence/genesis-cinema.png",fullPage:true});
  await p1.getByRole("button",{name:"Next transmission",exact:true}).click();
  await p1.getByRole("heading",{name:"THE CONTRADICTION",exact:true}).waitFor();
  await p1.getByRole("button",{name:"Next transmission",exact:true}).click();
