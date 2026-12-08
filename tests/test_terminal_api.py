@@ -193,3 +193,16 @@ class TerminalTests(unittest.IsolatedAsyncioTestCase):
         r=await self.request("arcade-start",{"game":"cipher-v1"},a)
         v=await r.json();self.assertNotIn("secret",v);self.assertNotIn("solution",v)
         self.assertEqual((await self.request("arcade-move",{"run":v["id"],"revision":0,"move":"1111"},a)).status,400)
+
+    async def test_live_world_authenticated_opt_in_and_session_binding(self):
+        a=await self.pair("a");b=await self.pair("b")
+        self.assertEqual((await self.request("live-create",{"consent":True})).status,401)
+        r=await self.request("live-create",{"consent":True,"actor":"b"},a)
+        self.assertEqual(r.status,200);v=await r.json();code=v["code"]
+        r=await self.request("live-join",{"code":code,"consent":True},b)
+        self.assertEqual(r.status,200);self.assertEqual((await r.json())["you"],1)
+        self.assertEqual((await self.request("live-step",{"code":code,"revision":0,"move":"E"},a)).status,429)
+        # Rate gate precedes external membership lookup; leave/revocation is
+        # separately handled by the ordinary logout endpoint.
+        self.assertEqual((await self.request("logout",{},a)).status,200)
+        self.assertEqual((await self.request("live-snapshot",{"code":code},a)).status,401)
