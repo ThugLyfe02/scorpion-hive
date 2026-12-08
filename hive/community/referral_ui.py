@@ -48,13 +48,13 @@ def register_referrals(group,guild,store):
             e.add_field(name="NETWORK ARCHITECT // UNLOCKED",value="Permanent Passport seal and the three-part TRIAD bonus dossier. Your earned award remains even if a friend later withdraws attribution.",inline=False)
         else:
             e.add_field(name="YOUR NEXT MILESTONE",value=f"{r['remaining']} more qualified friend(s) to unlock Network Architect and the TRIAD dossier.",inline=False)
-        e.add_field(name="HOW IT WORKS",value="Share your code and a valid server invite privately with interested friends. They join after code creation, opt into NEXUS, credit your code within 7 days, complete one official mission, then confirm after 24 hours (within 30 days of joining). Account must be at least 7 days old at join.",inline=False)
+        e.add_field(name="HOW IT WORKS",value="Share your code and a valid server invite privately with interested friends. They join after code creation, opt into NEXUS, credit your code within 7 days, complete one official mission, then confirm after 24 hours or let your inviter refresh qualification (within 30 days of joining). Account must be at least 7 days old at join.",inline=False)
         if r["code"]:
             e.add_field(name="YOUR PERSONAL CODE",value=r["code"],inline=False)
-            message="I've been exploring Scorpion HIVE's research challenges. If it sounds interesting, you're welcome to join. After joining and choosing a NEXUS division, you can optionally credit my code with /expedition odyssey referral-credit code:"+r["code"]+" consent:true. No obligation."
+            message="I've been exploring Scorpion HIVE's research challenges. If it sounds interesting, you're welcome to join. After joining and choosing a NEXUS division, you can optionally credit my code with /expedition odyssey referral-credit code:"+r["code"]+" consent:true. No obligation; credit allows HIVE to verify your join date and introductory mission, then add one to my referral count."
             e.add_field(name="OPTIONAL INVITATION TO SHARE",value=(invite+"\n" if invite else "Add your valid Discord server invite link.\n")+message,inline=False)
         if r["own_status"]:e.add_field(name="YOUR INVITATION ATTRIBUTION",value=r["own_status"].upper(),inline=False)
-        buttons=[("Get my invite code",code.callback),("Credit a friend",credit_form),("Refresh TRIAD",hub.callback)]
+        buttons=[("Get my invite code",code.callback),("Credit a friend",credit_form),("Refresh TRIAD",refresh.callback)]
         if r["own_status"]=="pending":buttons.append(("Confirm my activation",activate.callback))
         if r["award"]:buttons.append(("Open TRIAD dossier",bonus.callback))
         e.set_footer(text="Optional · no cash value · no award deadline or unsolicited DMs")
@@ -63,7 +63,7 @@ def register_referrals(group,guild,store):
         actor=str(i.user.id)
         class Credit(discord.ui.Modal,title="Credit the friend who invited you"):
             referral=discord.ui.TextInput(label="Referral code",min_length=12,max_length=12)
-            agreement=discord.ui.TextInput(label="Type YES to consent to attribution",max_length=3)
+            agreement=discord.ui.TextInput(label="Type YES to share referral credit",max_length=3)
             async def on_submit(self,j):
                 if str(j.user.id)!=actor or j.guild_id!=guild.id or j.user.bot:
                     await j.response.send_message("This form belongs to another member.",ephemeral=True);return
@@ -73,6 +73,24 @@ def register_referrals(group,guild,store):
     async def hub(i:discord.Interaction):
         r=await call(i,store.referral_status)
         if r is not None:await show(i,r)
+    @group.command(name="referral-refresh",description="Refresh up to five eligible consented referrals against Discord membership")
+    async def refresh(i:discord.Interaction):
+        if not await begin(i):return
+        try:
+            membership(i,guild.id)
+            actor=str(i.user.id)
+            candidates=await asyncio.to_thread(store.referral_candidates,actor)
+        except ValueError as e:return await send(i,str(e))
+        # Only exact IDs from consented local rows; no bulk member enumeration.
+        # Sequential bounded fetches avoid flooding Discord; failures grant nothing.
+        for candidate in candidates:
+            try:
+                member=await asyncio.wait_for(i.guild.fetch_member(int(candidate)),timeout=3)
+                if member.bot or member.joined_at is None or str(member.id)!=candidate or member.guild.id!=guild.id:continue
+                await asyncio.to_thread(store.referral_activate,candidate,member.joined_at.timestamp(),member.created_at.timestamp(),actor)
+            except (discord.HTTPException,ValueError,asyncio.TimeoutError):continue
+        r=await asyncio.to_thread(store.referral_status,actor)
+        await show(i,r)
     @group.command(name="referral-code",description="Create or retrieve your personal invitation attribution code")
     async def code(i:discord.Interaction):
         if not await begin(i):return

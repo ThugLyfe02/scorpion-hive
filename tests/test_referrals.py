@@ -71,3 +71,17 @@ class ReferralsTest(unittest.TestCase):
         with s.read_tx() as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM referral_claims").fetchone()[0],0)
             self.assertEqual(db.execute("SELECT COUNT(*) FROM referral_awards").fetchone()[0],0)
+
+    def test_refresh_selects_only_ready_consented_candidates(self):
+        s=self.s
+        self.claim("a");self.claim("b")
+        s.submit("a","risk-001-v1",1)
+        self.assertEqual(s.referral_candidates("sponsor"),[])
+        self.now+=DAY
+        self.assertEqual(s.referral_candidates("sponsor"),["a"])
+        self.assertEqual(s.referral_candidates("other"),[])
+        with self.assertRaises(ValueError):s.referral_activate("a",self.joined,self.created,"other")
+        s.referral_activate("a",self.joined,self.created,"sponsor")
+        self.assertEqual(s.referral_candidates("sponsor"),[])
+        s.referral_withdraw("b")
+        self.assertEqual(s.referral_status("sponsor")["pending"],0)

@@ -97,12 +97,22 @@ class Referrals:
             db.execute("INSERT INTO referral_claims(invitee,sponsor,joined,claimed) VALUES(?,?,?,?)",
                        (actor,sponsor["sponsor"],joined,now))
             return self._referral_view(db,actor)
-    def referral_activate(self,actor,joined,created):
+    def referral_candidates(self,sponsor):
+        """Internal only: bounded, consented candidates with local evidence ready.
+        The Discord adapter must independently retrieve membership for each ID.
+        """
+        with self.read_tx() as db:
+            self._profile(db,sponsor);now=self.clock()
+            return [r[0] for r in db.execute("""SELECT c.invitee FROM referral_claims c
+                WHERE c.sponsor=? AND c.qualified IS NULL AND c.joined+?<=? AND c.joined+?>?
+                AND EXISTS(SELECT 1 FROM attempts a WHERE a.actor=c.invitee AND a.occurred>=c.joined)
+                ORDER BY c.claimed,c.invitee LIMIT 5""",(sponsor,DAY,now,30*DAY,now))]
+    def referral_activate(self,actor,joined,created,expected_sponsor=None):
         with self.tx() as db:
             self._profile(db,actor);now=self.clock()
             self._referral_times(joined,created,now)
             row=db.execute("SELECT * FROM referral_claims WHERE invitee=?",(actor,)).fetchone()
-            if not row:raise ValueError("No attributed referral.")
+            if not row or (expected_sponsor is not None and row["sponsor"]!=expected_sponsor):raise ValueError("No matching attributed referral.")
             if row["qualified"] is not None:return self._referral_view(db,actor)
             if joined!=row["joined"]:raise ValueError("Membership changed since attribution.")
             if now-joined<DAY:raise ValueError("At least 24 hours of membership required.")
