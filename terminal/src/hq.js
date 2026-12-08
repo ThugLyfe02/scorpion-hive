@@ -1,7 +1,9 @@
+import {createWebGL} from "./hq-webgl.js";
 import {drawPerspective} from "./hq-3d.mjs";
 import {createHQ,customize,walk,nearby,enterPortal,PORTALS,WALLS,SUITS,WIDTH,HEIGHT,STEP} from "./hq-engine.mjs";
 export function initHQ(navigate){
  const el=id=>document.getElementById(id),panel=el("panel-hq"),canvas=el("hq-canvas"),ctx=canvas.getContext("2d");
+ const gpuCanvas=el("hq-gpu-canvas");let gpu=null,gpuAttempted=false;
  const keys={KeyW:"up",ArrowUp:"up",KeyS:"down",ArrowDown:"down",KeyA:"left",ArrowLeft:"left",KeyD:"right",ArrowRight:"right",ShiftLeft:"sprint"};
  let h=createHQ(),active=false,frame=0,last=0,acc=0,W=760,H=480;const held=new Set(),touch=new Map();
  const reduce=matchMedia("(prefers-reduced-motion: reduce)");
@@ -20,7 +22,20 @@ export function initHQ(navigate){
   W=innerWidth<=600?480:760;H=480;const dpr=Math.min(2,devicePixelRatio||1);
   if(canvas.width!==Math.round(W*dpr)||canvas.height!==Math.round(H*dpr)){canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr)}
   ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
-  if(el("hq-projection").value==="perspective"){
+  const mode=el("hq-projection").value;
+  const world={width:WIDTH,height:HEIGHT,walls:WALLS,portals:PORTALS,suits:SUITS};
+  if(mode==="gpu"){
+   if(!gpuAttempted){gpuAttempted=true;try{gpu=createWebGL(gpuCanvas)}catch{gpu=null}}
+   let rendered=false;
+   try{rendered=Boolean(gpu&&gpu.draw(h,W,H,world,dpr))}catch{gpu=null}
+   if(rendered){
+    gpuCanvas.hidden=false;ctx.clearRect(0,0,W,H);miniMap();
+    el("hq-render-status").textContent="WebGL depth renderer · hardware acceleration depends on device";return;
+   }
+  }
+  gpuCanvas.hidden=true;
+  el("hq-render-status").textContent=mode==="gpu"?"WebGL unavailable · software perspective fallback":mode==="perspective"?"Software perspective renderer":"Top-down tactical renderer";
+  if(mode==="perspective"||mode==="gpu"){
    drawPerspective(ctx,h,W,H,{width:WIDTH,height:HEIGHT,walls:WALLS,portals:PORTALS,suits:SUITS});
    miniMap();return;
   }

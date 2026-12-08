@@ -107,6 +107,10 @@ try{
   await page.getByLabel("World view",{exact:true}).selectOption("perspective");
   await page.getByLabel("Armor profile",{exact:true}).selectOption("heavy");
   await page.getByLabel("Cosmetic effect",{exact:true}).selectOption("halo");
+  await page.getByLabel("World view",{exact:true}).selectOption("gpu");
+  await page.getByText(/WebGL depth renderer|WebGL unavailable/).waitFor();
+  await page.screenshot({path:resolve(evidence,name+"-hq-webgl.png"),fullPage:true});
+  await page.getByLabel("World view",{exact:true}).selectOption("perspective");
   await page.screenshot({path:resolve(evidence,name+"-hq-perspective.png"),fullPage:true});
   await page.locator("#hq-canvas").focus();
   await page.keyboard.press("KeyE");

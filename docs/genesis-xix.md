@@ -38,3 +38,5 @@ Nine local portals, including Chronos, Phantom and Studio. This is still a
 local explorable headquarters with optional perspective software rendering;
 the continuous campus is a separate authenticated room. Not a persistent
 MMO or GPU engine. No live Mac upgrade or real Discord Activity verification.
+
+Experimental WebGL HQ mode transforms original world-space triangles in a vertex shader and uses depth testing, with a software perspective fallback. Actual physical GPU acceleration and frame rate are device-dependent; CI may use software WebGL. No external assets or added package dependencies.

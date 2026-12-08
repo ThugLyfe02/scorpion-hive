@@ -23,7 +23,7 @@ export function projectPolygon(points,c){
  return {points:polygon,depth:clipped.reduce((s,p)=>s+p.d,0)/clipped.length};
 }
 function face(faces,c,points,color,stroke=null){
- const p=projectPolygon(points,c);if(p)faces.push({...p,color,stroke});
+ const p=projectPolygon(points,c);if(p)faces.push({...p,color,stroke,vertices:points});
 }
 function cuboid(faces,c,x,y,z,w,d,h,colors){
  const v=[[x,y,z],[x+w,y,z],[x+w,y+d,z],[x,y+d,z],[x,y,z+h],[x+w,y,z+h],[x+w,y+d,z+h],[x,y+d,z+h]];
