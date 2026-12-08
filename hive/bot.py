@@ -94,6 +94,11 @@ def main():
         register(tree, guild, operators, community, grok)
         register_linked(tree,guild,operators,community,terminal_enabled)
         register_research(tree,guild,operators,community,grok)
+        # Preserve single-operator installations; the dual-control console is opt-in.
+        if os.environ.get("HIVE_OPERATIONS_ENABLED","false").lower()=="true":
+            from hive.operations import Operations
+            from hive.operations_ui import register_operations
+            register_operations(tree,guild,operators,Operations(community,operators),terminal_enabled,grok is not None)
         launch_channel = os.environ.get("HIVE_LAUNCH_CHANNEL_ID","").strip()
         if launch_channel:
             from hive.community.launch import terminal_url

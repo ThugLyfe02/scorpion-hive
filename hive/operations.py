@@ -1,0 +1,139 @@
+"""Founder-only release evidence and bounded operational diagnostics.
+
+No shell, repository writes, autonomous deployment, or capital authority.
+The calling interface and the storage layer both enforce the operator allowlist.
+"""
+import hashlib
+import json
+import re
+import time
+import threading
+from collections import deque
+from .community.qualification import canonical_digest
+
+SHA=re.compile(r"[0-9a-f]{40}")
+WORKFLOWS=frozenset({"Genesis CI","Terminal CI","Container qualification"})
+PATHS={"Genesis CI":".github/workflows/ci.yml","Terminal CI":".github/workflows/terminal.yml",
+       "Container qualification":".github/workflows/container.yml"}
+
+def qualification(sha,fetch):
+    """Read exact PR head and latest push runs. Missing/pending/failed evidence fails closed."""
+    if not isinstance(sha,str) or not SHA.fullmatch(sha):
+        raise ValueError("Exact lowercase 40-character commit SHA required.")
+    try:
+        pr=fetch("pulls/1")
+        if pr.get("state")!="open" or pr["head"]["sha"]!=sha or pr["head"]["ref"]!="genesis/control-plane":
+            raise ValueError("Candidate is not the current open PR #1 head.")
+        evidence=fetch("actions/runs?head_sha="+sha+"&event=push&per_page=100")
+        if evidence["total_count"]>100:raise ValueError("Incomplete run history.")
+        latest={}
+        for r in evidence["workflow_runs"]:
+            name=r.get("name")
+            if name not in WORKFLOWS:continue
+            if r.get("head_sha")!=sha or r.get("event")!="push" or r.get("path")!=PATHS[name]:
+                continue
+            if name not in latest or (r["run_number"],r["run_attempt"])>(latest[name]["run_number"],latest[name]["run_attempt"]):
+                latest[name]=r
+        if set(latest)!=WORKFLOWS or any(r.get("status")!="completed" or r.get("conclusion")!="success" for r in latest.values()):
+            raise ValueError("All three exact-head push workflows must succeed.")
+        return {"sha":sha,"pr":1,"runs":{k:{"id":v["id"],"attempt":v["run_attempt"]} for k,v in sorted(latest.items())}}
+    except ValueError:raise
+    except Exception:raise ValueError("GitHub evidence unavailable; no release qualification granted.") from None
+
+class Operations:
+    def __init__(self,store,operators,clock=time.time):
+        self.store,self.operators,self.clock=store,frozenset(str(x) for x in operators),clock
+        if len(self.operators)<2:raise ValueError("Two distinct operators required for release governance.")
+        with store.tx() as db:
+            db.executescript("""
+            CREATE TABLE IF NOT EXISTS ops_release(
+                sha TEXT PRIMARY KEY, proposer TEXT NOT NULL, evidence TEXT NOT NULL,
+                digest TEXT NOT NULL, created REAL NOT NULL, reviewer TEXT,
+                approved REAL, revoked REAL);
+            CREATE TABLE IF NOT EXISTS ops_release_events(
+                id INTEGER PRIMARY KEY, sha TEXT NOT NULL REFERENCES ops_release(sha),
+                actor TEXT NOT NULL, action TEXT NOT NULL, occurred REAL NOT NULL);
+            CREATE TABLE IF NOT EXISTS ops_diagnostic(
+                id INTEGER PRIMARY KEY, kind TEXT NOT NULL, digest TEXT NOT NULL,
+                report TEXT NOT NULL, occurred REAL NOT NULL);
+            """)
+        self._lock=threading.Lock()
+        self._samples=deque(maxlen=256)
+        self._started=time.monotonic()
+
+    def authorize(self,actor):
+        if str(actor) not in self.operators:raise ValueError("Founder authorization required.")
+        return str(actor)
+
+    def stage(self,actor,sha,fetch):
+        actor=self.authorize(actor)
+        evidence=qualification(sha,fetch)
+        payload=json.dumps(evidence,sort_keys=True,separators=(",",":"))
+        digest=canonical_digest(evidence)
+        with self.store.tx() as db:
+            if db.execute("SELECT 1 FROM ops_release WHERE sha=?",(sha,)).fetchone():
+                raise ValueError("Candidate already registered; immutable record.")
+            db.execute("INSERT INTO ops_release(sha,proposer,evidence,digest,created) VALUES(?,?,?,?,?)",
+                (sha,actor,payload,digest,self.clock()))
+            db.execute("INSERT INTO ops_release_events(sha,actor,action,occurred) VALUES(?,?,'staged',?)",
+                (sha,actor,self.clock()))
+        return digest
+
+    def approve(self,actor,sha,digest,fetch):
+        actor=self.authorize(actor)
+        # Repeat independent read, outside the transaction; stale or rerun evidence fails.
+        observed=canonical_digest(qualification(sha,fetch))
+        with self.store.tx() as db:
+            r=db.execute("SELECT * FROM ops_release WHERE sha=?",(sha,)).fetchone()
+            if not r or r["revoked"] is not None or r["approved"] is not None:raise ValueError("No pending candidate.")
+            if r["proposer"]==actor:raise ValueError("Independent second founder required.")
+            if r["digest"]!=digest or observed!=digest or canonical_digest(json.loads(r["evidence"]))!=digest:
+                raise ValueError("Exact evidence mismatch; qualification refused.")
+            db.execute("UPDATE ops_release SET reviewer=?,approved=? WHERE sha=?",(actor,self.clock(),sha))
+            db.execute("INSERT INTO ops_release_events(sha,actor,action,occurred) VALUES(?,?,'approved',?)",
+                (sha,actor,self.clock()))
+        return {"sha":sha,"approved_for_manual_review":True,"deployment":False}
+
+    def revoke(self,actor,sha):
+        actor=self.authorize(actor)
+        with self.store.tx() as db:
+            if not db.execute("UPDATE ops_release SET revoked=? WHERE sha=? AND revoked IS NULL",(self.clock(),sha)).rowcount:
+                raise ValueError("No active candidate.")
+            db.execute("INSERT INTO ops_release_events(sha,actor,action,occurred) VALUES(?,?,'revoked',?)",
+                (sha,actor,self.clock()))
+
+    def releases(self,actor):
+        self.authorize(actor)
+        with self.store.tx() as db:
+            return [{"sha":r["sha"],"digest":r["digest"],"state":"revoked" if r["revoked"] is not None else
+                "approved for manual review" if r["approved"] is not None else "staged"} for r in db.execute(
+                "SELECT * FROM ops_release ORDER BY created DESC,sha LIMIT 5")]
+
+    def diagnostic(self,actor):
+        self.authorize(actor)
+        # Explicit, bounded, single-flight. No background workers or network inference.
+        if not self._lock.acquire(blocking=False):raise ValueError("Diagnostic already running.")
+        start=time.perf_counter()
+        try:
+            from .diagnostics import run_contracts
+            report=run_contracts()
+            with self.store.tx() as db:
+                db.execute("INSERT INTO ops_diagnostic(kind,digest,report,occurred) VALUES('contracts-v1',?,?,?)",
+                    (canonical_digest(report),json.dumps(report,sort_keys=True),self.clock()))
+                db.execute("DELETE FROM ops_diagnostic WHERE id NOT IN (SELECT id FROM ops_diagnostic ORDER BY id DESC LIMIT 32)")
+            return report
+        finally:
+            self._samples.append((time.perf_counter()-start)*1000)
+            self._lock.release()
+
+    def status(self,actor):
+        self.authorize(actor)
+        with self.store.tx() as db:
+            last=db.execute("SELECT report,occurred FROM ops_diagnostic ORDER BY id DESC LIMIT 1").fetchone()
+            releases=db.execute("SELECT COUNT(*) FROM ops_release WHERE revoked IS NULL").fetchone()[0]
+        # Samples are per-process, never presented as trading latency.
+        samples=sorted(self._samples.copy())
+        return {"uptime_seconds":int(time.monotonic()-self._started),"diagnostic_samples":len(samples),
+            "diagnostic_p95_ms":round(samples[max(0,(95*len(samples)+99)//100-1)],2) if samples else None,
+            "active_candidates":releases,"last_diagnostic":json.loads(last["report"]) if last else None,
+            "community":self.store.analytics(),"execution_authority":False}
