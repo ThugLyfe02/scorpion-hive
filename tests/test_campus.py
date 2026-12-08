@@ -28,8 +28,8 @@ class CampusTest(unittest.TestCase):
         self.assertLess(abs(self.a.x-170)+abs(self.a.y-130),8)
         self.assertLess(abs(self.b.x-790)+abs(self.b.y-510),8)
         self.a.mask=self.b.mask=0
-        self.r.sync_ticks=0
-        for _ in range(39):self.c.tick()
+        # Final approach already contributed occupied ticks.
+        for _ in range(39-self.r.sync_ticks):self.c.tick()
         self.assertFalse(self.r.complete)
         self.c.tick();self.assertTrue(self.r.complete)
         self.c.tick();self.assertEqual(self.c.metrics["cooperative_completions"],1)

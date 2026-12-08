@@ -2,8 +2,8 @@ import {W,H,STEP,SECTORS,createPhantom,stepPhantom} from "./phantom-engine.mjs";
 export function initPhantom(){
  const el=id=>document.getElementById(id),panel=el("panel-phantom"),canvas=el("phantom-canvas"),ctx=canvas.getContext("2d");
  const keys={KeyW:"up",ArrowUp:"up",KeyS:"down",ArrowDown:"down",KeyA:"left",ArrowLeft:"left",KeyD:"right",ArrowRight:"right",ShiftLeft:"crouch",KeyF:"decoy"};
- let g=createPhantom(),running=false,frame=0,last=0,acc=0;const held=new Set(),touch=new Map();
- const clear=()=>{held.clear();touch.clear();for(const b of panel.querySelectorAll("[data-phantom]"))b.setAttribute("aria-pressed","false")};
+ let g=createPhantom(),running=false,frame=0,last=0,acc=0,pendingDecoy=false;const held=new Set(),touch=new Map();
+ const clear=()=>{pendingDecoy=false;held.clear();touch.clear();for(const b of panel.querySelectorAll("[data-phantom]"))b.setAttribute("aria-pressed","false")};
  const input=()=>Object.fromEntries([...held].map(k=>keys[k]).concat([...touch.values()]).map(k=>[k,true]));
  function sync(){
   canvas.dataset.x=g.p.x.toFixed(2);canvas.dataset.y=g.p.y.toFixed(2);
@@ -30,14 +30,14 @@ export function initPhantom(){
   if(!running){ctx.fillStyle="#05090ccc";ctx.fillRect(0,H/2-30,W,60);ctx.fillStyle="#e7c676";ctx.font="bold 24px system-ui";ctx.textAlign="center";ctx.fillText(g.status==="won"?"EXTRACTION COMPLETE":g.status==="lost"?"SIGNAL COMPROMISED":"PHANTOM ZERO",W/2,H/2+8)}
  }
  function stop(){running=false;cancelAnimationFrame(frame);clear();last=acc=0;sync();draw()}
- function loop(t){if(!running||panel.hidden||document.hidden){stop();return}if(last)acc+=Math.min(.1,(t-last)/1000);last=t;while(acc>=STEP&&g.status==="playing"){stepPhantom(g,input());acc-=STEP}if(g.status!=="playing"){stop();return}sync();draw();frame=requestAnimationFrame(loop)}
+ function loop(t){if(!running||panel.hidden||document.hidden){stop();return}if(last)acc+=Math.min(.1,(t-last)/1000);last=t;while(acc>=STEP&&g.status==="playing"){const controls=input();stepPhantom(g,{...controls,decoy:pendingDecoy||controls.decoy});pendingDecoy=false;acc-=STEP}if(g.status!=="playing"){stop();return}sync();draw();frame=requestAnimationFrame(loop)}
  function start(){if(running||panel.hidden||g.status!=="playing")return;running=true;last=acc=0;canvas.focus({preventScroll:true});sync();draw();frame=requestAnimationFrame(loop)}
  el("phantom-pause").addEventListener("click",()=>running?stop():start());el("phantom-reset").addEventListener("click",()=>{stop();g=createPhantom(g.index);start()});el("phantom-next").addEventListener("click",()=>{stop();g=createPhantom(g.index+1);start()});
- canvas.addEventListener("keydown",e=>{if(e.code==="Escape"){e.preventDefault();stop()}else if(keys[e.code]){e.preventDefault();if(running)held.add(e.code)}});canvas.addEventListener("blur",()=>held.clear());canvas.addEventListener("pointerdown",()=>canvas.focus({preventScroll:true}));window.addEventListener("keyup",e=>held.delete(e.code));
+ canvas.addEventListener("keydown",e=>{if(e.code==="Escape"){e.preventDefault();stop()}else if(keys[e.code]){e.preventDefault();if(running){held.add(e.code);if(e.code==='KeyF'&&!e.repeat)pendingDecoy=true}}});canvas.addEventListener("blur",()=>held.clear());canvas.addEventListener("pointerdown",()=>canvas.focus({preventScroll:true}));window.addEventListener("keyup",e=>held.delete(e.code));
  for(const b of panel.querySelectorAll("[data-phantom]")){
-  b.addEventListener("pointerdown",e=>{if(!running)return;e.preventDefault();b.setPointerCapture(e.pointerId);touch.set(e.pointerId,b.dataset.phantom);b.setAttribute("aria-pressed","true")});
+  b.addEventListener("pointerdown",e=>{if(!running)return;e.preventDefault();b.setPointerCapture(e.pointerId);touch.set(e.pointerId,b.dataset.phantom);if(b.dataset.phantom==='decoy')pendingDecoy=true;b.setAttribute("aria-pressed","true")});
   for(const ev of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(ev,e=>{touch.delete(e.pointerId);b.setAttribute("aria-pressed",String([...touch.values()].includes(b.dataset.phantom)))});
-  b.addEventListener("keydown",e=>{if(running&&(e.code==="Enter"||e.code==="Space")){e.preventDefault();touch.set(b.dataset.phantom,b.dataset.phantom)}});
+  b.addEventListener("keydown",e=>{if(running&&(e.code==="Enter"||e.code==="Space")){e.preventDefault();touch.set(b.dataset.phantom,b.dataset.phantom);if(b.dataset.phantom==='decoy'&&!e.repeat)pendingDecoy=true}});
   b.addEventListener("keyup",e=>{if(e.code==="Enter"||e.code==="Space")touch.delete(b.dataset.phantom)});b.addEventListener("blur",()=>touch.delete(b.dataset.phantom));
  }
  window.addEventListener("blur",stop);document.addEventListener("visibilitychange",()=>{if(document.hidden)stop()});
