@@ -45,7 +45,7 @@ class CommandBudget(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(len(tree.get_command('expedition',guild=guild).commands),25)
             self.assertEqual(len(tree.get_command('expedition',guild=guild).get_command('world').commands),25)
             self.assertEqual(len(view.children),12)
-            self.assertEqual(len(tree.get_command('expedition',guild=guild).get_command('odyssey').commands),23)
+            self.assertEqual(len(tree.get_command('expedition',guild=guild).get_command('odyssey').commands),24)
             self.assertEqual(sum(b.custom_id.startswith("hive:launch:v1:") for b in view.children),5)
             self.assertEqual(len(commands)+4,100)
             self.assertIsNotNone(tree.get_command("hive-launch-panel",guild=guild))

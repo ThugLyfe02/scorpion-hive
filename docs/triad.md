@@ -35,3 +35,5 @@ After the qualified Mac upgrade, explicitly republish
 registered. Live member verification and invite validity still need testing.
 
 The sponsor may use referral-refresh to reconcile up to five eligible pending records per request. Only explicit consented claims with local mission evidence and sufficient elapsed time are selected. Individual Discord REST membership checks reject absent, bot, changed-join or mismatched identities. Failed checks grant no credit. Member identities never appear in the sponsor progress response. No automatic reminders, invite-counter scraping or notification spam. 
+
+TRIAD shows a real aggregate count of current award holders, never fabricated social proof or scarcity. Earned members can retrieve an optional private achievement card via triad-share. The linked Terminal displays private referral progress and the unlocked bonus dossier; eligibility mutations and code issuance remain Discord-only. 

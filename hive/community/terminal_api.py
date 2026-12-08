@@ -47,7 +47,7 @@ def app_for(store,static_root,check_member):
                 if not isinstance(body,dict):return await error("Invalid request.",400)
             except (ValueError,web.HTTPException):return await error("Invalid request.",400)
             action=request.match_info["action"]
-            if action not in {"pair","passport","mission","answer","rooms","join","room","vote","atlas","events","progress","transfer","transfer-answer","lessons","lesson","lesson-answer","expedition-hub","expedition-create","expedition-join","expedition-start","expedition-status","expedition-reveal","expedition-vote","expedition-leave","vault-hub","vault-open","vault-inspect","vault-answer","constellation","multiverse-hub","multiverse-start","multiverse-status","multiverse-choice","multiverse-compare","multiverse-abandon","oracle-hub","oracle-open","oracle-answer","world-city","world-support","world-tribunal","world-hearing","world-hearing-choice","world-events","world-event-open","world-event-answer","world-event-visibility","world-event-results","world-archive","world-challenge","world-challenge-answer","world-discovery","world-dispatch","world-dispatch-answer","odyssey-hub","odyssey-claim","odyssey-open","odyssey-answer","relay-hub","relay-create","relay-join","relay-status","relay-reveal","relay-answer","relay-close","recovery-hub","recovery-open","recovery-answer","logout"}:
+            if action not in {"pair","passport","mission","answer","rooms","join","room","vote","atlas","events","progress","transfer","transfer-answer","lessons","lesson","lesson-answer","expedition-hub","expedition-create","expedition-join","expedition-start","expedition-status","expedition-reveal","expedition-vote","expedition-leave","vault-hub","vault-open","vault-inspect","vault-answer","constellation","multiverse-hub","multiverse-start","multiverse-status","multiverse-choice","multiverse-compare","multiverse-abandon","oracle-hub","oracle-open","oracle-answer","world-city","world-support","world-tribunal","world-hearing","world-hearing-choice","world-events","world-event-open","world-event-answer","world-event-visibility","world-event-results","world-archive","world-challenge","world-challenge-answer","world-discovery","world-dispatch","world-dispatch-answer","odyssey-hub","odyssey-claim","odyssey-open","odyssey-answer","relay-hub","relay-create","relay-join","relay-status","relay-reveal","relay-answer","relay-close","recovery-hub","recovery-open","recovery-answer","triad-status","triad-dossier","triad-answer","logout"}:
                 return await error("Unknown member action.",404)
             if action=="pair":
                 try:
@@ -201,6 +201,12 @@ def app_for(store,static_root,check_member):
                     result=await asyncio.to_thread(store.recovery_open,actor,body.get("kind"))
                 elif action=="recovery-answer":
                     result=await asyncio.to_thread(store.recovery_answer,actor,body.get("kind"),body.get("answer"))
+                elif action=="triad-status":
+                    result=await asyncio.to_thread(store.referral_status,actor)
+                elif action=="triad-dossier":
+                    result=await asyncio.to_thread(store.referral_bonus,actor)
+                elif action=="triad-answer":
+                    result=await asyncio.to_thread(store.referral_bonus_answer,actor,body.get("stage"),body.get("choice"))
                 elif action=="logout":
                     await asyncio.to_thread(store.revoke_terminal,actor)
                     result={"revoked":True}

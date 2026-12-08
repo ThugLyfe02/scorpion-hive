@@ -163,3 +163,20 @@ class TerminalTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.request("relay-answer",{"code":code,"stage":0,"answer":"1/2"},b)).status,400)
         self.assertEqual((await self.request("relay-close",{"code":code},a)).status,400)
         self.assertEqual((await self.request("relay-close",{"code":code,"confirm":True},a)).status,200)
+
+    async def test_triad_status_and_bonus_not_spoofable(self):
+        a=await self.pair("a");b=await self.pair("b")
+        r=await self.request("triad-status",{"actor":"b"},a)
+        self.assertEqual(r.status,200);self.assertIsNone((await r.json())["award"])
+        self.assertEqual((await self.request("triad-dossier",{},a)).status,400)
+        for forbidden in ("referral-credit","referral-activate","referral-refresh"):
+            self.assertEqual((await self.request(forbidden,{},a)).status,404)
+        # Isolate member API from the separately tested referral qualification.
+        with self.s.tx() as db:db.execute("INSERT INTO referral_awards VALUES(?,?)",("a",self.s.clock()))
+        r=await self.request("triad-status",{},b)
+        data=await r.json();self.assertIsNone(data["award"]);self.assertEqual(data["architects"],1)
+        self.assertEqual((await self.request("triad-dossier",{"actor":"a"},b)).status,400)
+        for stage,choice in enumerate((1,2,0)):
+            r=await self.request("triad-answer",{"stage":stage,"choice":choice},a)
+            self.assertEqual(r.status,200)
+        self.assertEqual((await r.json())["correct"],3)

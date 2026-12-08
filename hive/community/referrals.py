@@ -59,7 +59,7 @@ class Referrals:
         status=None
         if own:
             status="qualified" if own["qualified"] is not None else "expired" if now>=own["joined"]+30*DAY else "pending"
-        return {"code":code[0] if code else None,"qualified":total,"pending":pending,"target":TARGET,
+        return {"architects":db.execute("SELECT COUNT(*) FROM referral_awards").fetchone()[0],"code":code[0] if code else None,"qualified":total,"pending":pending,"target":TARGET,
                 "remaining":max(0,TARGET-total) if not award else 0,"award":SEAL if award else None,
                 "award_earned":award[0] if award else None,"own_status":status,"bonus_completed":bonus==len(CHALLENGE)}
     def referral_status(self,actor):

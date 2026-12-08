@@ -48,6 +48,7 @@ def register_referrals(group,guild,store):
             e.add_field(name="NETWORK ARCHITECT // UNLOCKED",value="Permanent Passport seal and the three-part TRIAD bonus dossier. Your earned award remains even if a friend later withdraws attribution.",inline=False)
         else:
             e.add_field(name="YOUR NEXT MILESTONE",value=f"{r['remaining']} more qualified friend(s) to unlock Network Architect and the TRIAD dossier.",inline=False)
+        e.add_field(name="THE ARCHITECTS",value=f"{r['architects']} current members have earned the distinction. Every member can qualify; no limited spots.",inline=False)
         e.add_field(name="HOW IT WORKS",value="Share your code and a valid server invite privately with interested friends. They join after code creation, opt into NEXUS, credit your code within 7 days, complete one official mission, then confirm after 24 hours or let your inviter refresh qualification (within 30 days of joining). Account must be at least 7 days old at join.",inline=False)
         if r["code"]:
             e.add_field(name="YOUR PERSONAL CODE",value=r["code"],inline=False)
@@ -56,7 +57,7 @@ def register_referrals(group,guild,store):
         if r["own_status"]:e.add_field(name="YOUR INVITATION ATTRIBUTION",value=r["own_status"].upper(),inline=False)
         buttons=[("Get my invite code",code.callback),("Credit a friend",credit_form),("Refresh TRIAD",refresh.callback)]
         if r["own_status"]=="pending":buttons.append(("Confirm my activation",activate.callback))
-        if r["award"]:buttons.append(("Open TRIAD dossier",bonus.callback))
+        if r["award"]:buttons.extend([("Open TRIAD dossier",bonus.callback),("Share my achievement",share.callback)])
         e.set_footer(text="Optional · no cash value · no award deadline or unsolicited DMs")
         await send(i,embed=e,view=view(i,buttons))
     async def credit_form(i):
@@ -136,6 +137,16 @@ def register_referrals(group,guild,store):
     async def bonus(i:discord.Interaction):
         r=await call(i,store.referral_bonus)
         if r is not None:await show_bonus(i,r)
+    @group.command(name="triad-share",description="Retrieve your earned achievement as a private shareable card")
+    async def share(i:discord.Interaction):
+        r=await call(i,store.referral_status)
+        if r is None:return
+        if not r["award"]:return await send(i,"Earn the three-friend distinction first.")
+        e=discord.Embed(title="◆ ◆ ◆  SCORPION // NETWORK ARCHITECT",color=0xD4AF37,
+            description="Three qualified introductions. One stronger community.\nTRIAD distinction earned and recorded in the Research Passport.")
+        e.add_field(name="RECOGNITION",value="Network Architect · cosmetic community achievement",inline=False)
+        e.set_footer(text="Share voluntarily; no identities of referred members are included.")
+        await send(i,embed=e)
     @group.command(name="triad-answer",description="Lock an answer to an earned TRIAD bonus transmission")
     async def answer(i:discord.Interaction,stage:app_commands.Range[int,0,2],choice:app_commands.Range[int,0,2]):
         r=await call(i,store.referral_bonus_answer,stage,choice)
