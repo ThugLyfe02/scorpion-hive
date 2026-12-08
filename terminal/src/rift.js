@@ -17,7 +17,7 @@ export function initRift(){
   // Position is observable for accessibility and browser regression checks.
   canvas.dataset.x=s.position.x.toFixed(2);canvas.dataset.y=s.position.y.toFixed(2);canvas.dataset.ticks=String(s.ticks);canvas.dataset.defeated=String(s.defeated);
   if(key===previous)return;previous=key;
-  el("rift-sector").textContent=String(s.sector)+" / "+LEVELS;
+  el("rift-sector").textContent=g.map.seed?"WORLD "+g.map.seed:String(s.sector)+" / "+LEVELS;
   el("rift-health").textContent="◆".repeat(s.hp)+"◇".repeat(s.maxHp-s.hp);
   el("rift-cores").textContent=s.cores+" / "+s.total;
   el("rift-dash-state").textContent=s.dashReady?"READY":"RECHARGING";
@@ -25,11 +25,11 @@ export function initRift(){
   el("rift-defeated").textContent=String(s.defeated);
   el("rift-boss").hidden=!s.boss;
   if(s.boss)el("rift-boss").textContent=s.boss.hp===0?"NEMESIS DEFEATED":s.boss.shielded?"NEMESIS // SHIELDED — RECOVER CORES":"NEMESIS // PHASE "+s.boss.phase+" · "+s.boss.hp+"/"+s.boss.maxHp;
-  el("rift-status").textContent=s.status==="lost"?"Signal lost — retry this sector.":s.status==="won"?s.sector===LEVELS?"ALL SECTORS EXTRACTED":"Sector cleared — next sector available.":running?"Recover the cores. Avoid drones. Extract.":"Paused — resume when ready.";
+  el("rift-status").textContent=s.status==="lost"?"Signal lost — retry this sector.":s.status==="won"?g.map.seed?"WORLD EXTRACTED":s.sector===LEVELS?"ALL SECTORS EXTRACTED":"Sector cleared — next sector available.":running?"Recover the cores. Avoid drones. Extract.":"Paused — resume when ready.";
   el("rift-pause").textContent=running?"Pause":"Resume";
   el("rift-pause").disabled=s.status!=="playing";
-  el("rift-next").hidden=s.status!=="won"||s.sector===LEVELS;
-  el("rift-record").textContent=records.has(g.index)?(records.get(g.index)/60).toFixed(2)+" s":"—";
+  el("rift-next").hidden=Boolean(g.map.seed)||s.status!=="won"||s.sector===LEVELS;
+  el("rift-record").textContent=records.has(recordKey())?(records.get(recordKey())/60).toFixed(2)+" s":"—";
   el("rift-report").hidden=s.status==="playing";
   if(s.status!=="playing")el("rift-report").textContent=(s.status==="won"?"EXTRACTION REPORT":"RUN REPORT")+" · "+(s.ticks/60).toFixed(2)+" s · "+s.cores+"/"+s.total+" cores · "+s.defeated+" enemies disabled";
 
@@ -38,6 +38,7 @@ export function initRift(){
  function draw(){adapt();drawRift(ctx,g,W,H,running,{reduced:reduced.matches})}
  function stop(){running=false;cancelAnimationFrame(frame);frame=0;last=0;acc=0;clear();sync();draw()}
  function mute(){audio.mute();el("rift-audio").textContent="Enable sound effects";el("rift-audio").setAttribute("aria-pressed","false")}
+ function recordKey(){return g.map.seed?"seed:"+g.map.seed:"sector:"+g.index}
  function loop(t){
   if(!running||panel.hidden||document.hidden){stop();return}
   if(last)acc+=Math.min(.1,(t-last)/1000);last=t;
@@ -45,13 +46,15 @@ export function initRift(){
   if(g.player.dash>0&&!wasDash)audio.cue("dash");wasDash=g.player.dash>0;
   for(const f of g.effects)if(!seenEffects.has(f)){seenEffects.add(f);audio.cue(f.kind)}
   if(g.status!=="playing"){
-   if(g.status==="won"){const old=records.get(g.index);if(old===undefined||g.ticks<old)records.set(g.index,g.ticks);audio.cue("win")}
+   if(g.status==="won"){const old=records.get(recordKey());if(old===undefined||g.ticks<old){if(records.size>=128&&!records.has(recordKey()))records.delete(records.keys().next().value);records.set(recordKey(),g.ticks)}audio.cue("win")}
    stop();return
   }
   sync();draw();frame=requestAnimationFrame(loop);
  }
  function start(){if(running||panel.hidden||g.status!=="playing")return;running=true;last=0;acc=0;canvas.focus({preventScroll:true});sync();draw();frame=requestAnimationFrame(loop)}
- function reset(index){stop();g=createGame(index,el("rift-loadout").value);seenEffects=new WeakSet();wasDash=false;previous="";sync();draw();start()}
+ function reset(index,seed=g.map.seed){stop();g=createGame(index,el("rift-loadout").value,seed);seenEffects=new WeakSet();wasDash=false;previous="";sync();draw();start()}
+ el("rift-world-open").addEventListener("click",()=>{const value=el("rift-world-code").value;try{const next=createGame(0,el("rift-loadout").value,value);stop();g=next;seenEffects=new WeakSet();wasDash=false;previous="";start()}catch(e){el("rift-status").textContent=e.message}});
+ el("rift-campaign").addEventListener("click",()=>reset(0,null));
  el("rift-audio").addEventListener("click",async()=>{const enabled=await audio.toggle();if(panel.hidden){mute();return}el("rift-audio").textContent=enabled?"Mute sound effects":"Enable sound effects";el("rift-audio").setAttribute("aria-pressed",String(enabled))});
  el("rift-fullscreen").addEventListener("click",async()=>{try{if(document.fullscreenElement===panel)await document.exitFullscreen();else if(panel.requestFullscreen)await panel.requestFullscreen();else throw Error("Fullscreen unavailable")}catch{el("rift-status").textContent="Fullscreen is unavailable in this browser."}});
  el("rift-loadout").addEventListener("change",()=>{stop();el("rift-status").textContent="Loadout selected. Restart sector to equip it."});

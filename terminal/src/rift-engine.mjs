@@ -1,3 +1,4 @@
+import {generateSector,parseSeed} from "./infinite.mjs";
 // RIFT: deterministic fixed-step top-down action game. No network or official rewards.
 export const STEP=1/60, TILE=48, COLS=21, ROWS=15, WIDTH=COLS*TILE, HEIGHT=ROWS*TILE;
 export const RADIUS=12;
@@ -17,18 +18,18 @@ const layouts=[
  cores:[[2,3],[18,3],[2,12],[18,12]],exit:[19,13],patrols:[[[2,6],[4,6]],[[17,6],[19,6]],[[8,12],[12,12]]],boss:[10,7]}
 ];
 const center=([x,y])=>({x:(x+.5)*TILE,y:(y+.5)*TILE});
-export function level(index){
- const l=layouts[index];if(!l)throw Error("Invalid sector");
+export function level(index,seed=null){
+ const l=seed===null?layouts[index]:generateSector(seed);if(!l)throw Error("Invalid sector");
  const walls=[{x:0,y:0,w:WIDTH,h:TILE},{x:0,y:HEIGHT-TILE,w:WIDTH,h:TILE},{x:0,y:TILE,w:TILE,h:HEIGHT-2*TILE},{x:WIDTH-TILE,y:TILE,w:TILE,h:HEIGHT-2*TILE},
  ...l.walls.map(([x,y,w,h])=>({x:x*TILE,y:y*TILE,w:w*TILE,h:h*TILE}))];
- return {name:l.name,walls,cores:l.cores.map(center),exit:center(l.exit),patrols:l.patrols.map(p=>p.map(center)),spawn:center([1,1]),boss:l.boss?center(l.boss):null};
+ return {name:l.name,walls,cores:l.cores.map(center),exit:center(l.exit),patrols:l.patrols.map(p=>p.map(center)),spawn:center([1,1]),boss:l.boss?center(l.boss):null,seed:l.seed??null,generator:l.generator??null};
 }
 export const LEVELS=layouts.length;
 export function blocked(x,y,walls,r=RADIUS){
  return walls.some(w=>{const px=Math.max(w.x,Math.min(x,w.x+w.w)),py=Math.max(w.y,Math.min(y,w.y+w.h));return (x-px)**2+(y-py)**2<r*r});
 }
-export function createGame(index=0,loadout="scout"){
- const map=level(index),kit=LOADOUTS[loadout];if(!kit)throw Error("Invalid loadout");
+export function createGame(index=0,loadout="scout",seed=null){
+ const map=level(index,seed===null?null:parseSeed(seed)),kit=LOADOUTS[loadout];if(!kit)throw Error("Invalid loadout");
  return {index,map,loadout,player:{...map.spawn,hp:kit.hp,maxHp:kit.hp,invulnerable:0,dash:0,cooldown:0,pulse:0,dx:1,dy:0},
  drones:map.patrols.map(([a,b],id)=>({id,...a,a,b,target:1,hp:index>=2?2:1,mode:"patrol"})),
  boss:map.boss?{...map.boss,hp:12,maxHp:12,clock:0,phase:1,telegraph:0}:null,
@@ -91,7 +92,7 @@ export function step(g,input={}){
  g.dashLatch=Boolean(input.dash);
  const fast=p.dash>0;
  if(fast){x=p.dx;y=p.dy;p.dash--}
- moveBody(p,x*(fast?460:kit.speed)*STEP,y*(fast?460:176)*STEP,g.map.walls,RADIUS);
+ moveBody(p,x*(fast?460:kit.speed)*STEP,y*(fast?460:kit.speed)*STEP,g.map.walls,RADIUS);
  if(input.attack&&!p.pulse){
   p.pulse=kit.recharge;effect(g,"pulse",p.x,p.y);
   for(const d of g.drones)if(d.hp>0&&near(p,d,kit.pulse)&&lineClear(p,d,g.map.walls)){
@@ -119,7 +120,7 @@ export function step(g,input={}){
  return g;
 }
 export function advanceSector(g){
- if(g.status!=="won"||g.index+1>=LEVELS)throw Error("Sector not available.");
+ if(g.map.seed||g.status!=="won"||g.index+1>=LEVELS)throw Error("Sector not available.");
  return createGame(g.index+1,g.loadout);
 }
 export function snapshot(g){

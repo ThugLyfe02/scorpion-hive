@@ -117,6 +117,15 @@ try{
   await page.getByRole("button",{name:"Pause swarm",exact:true}).click();
   const swarmTicks=await swarm.getAttribute("data-ticks");await page.waitForTimeout(100);assert.equal(await swarm.getAttribute("data-ticks"),swarmTicks);
   await page.screenshot({path:resolve(evidence,name+"-swarm.png"),fullPage:true});
+  await page.getByRole("button",{name:"05 RIFT Arcade",exact:true}).click();
+  await page.getByText("INFINITE WORLDS / seeded expeditions",{exact:true}).click();
+  await page.getByLabel("World code",{exact:true}).fill("RYAN-01");
+  await page.getByRole("button",{name:"Launch generated world",exact:true}).click();
+  await page.getByText("WORLD RYAN-01",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Pause",exact:true}).click();
+  await page.screenshot({path:resolve(evidence,name+"-infinite-world.png"),fullPage:true});
+  await page.getByRole("button",{name:"Return to campaign",exact:true}).click();
+  await page.getByText("1 / 4",{exact:true}).waitFor();
   await page.getByRole("button",{name:"09 Chronos",exact:true}).click();
   const chrono=page.locator("#chronos-canvas");await chrono.waitFor();
   await page.getByRole("button",{name:"Start / resume timeline",exact:true}).click();
