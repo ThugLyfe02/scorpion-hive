@@ -333,6 +333,29 @@ try{
  await p1.getByText("WORLD FOUNDRY-CI-01",{exact:true}).waitFor();
  await p1.getByRole("button",{name:"Pause",exact:true}).click();
  await p1.getByRole("button",{name:"04 Linked member",exact:true}).click();
+ await p1.getByRole("button",{name:"Avatar Forge Prime",exact:true}).click();
+ await p1.getByLabel("Account suit",{exact:true}).selectOption("aegis");
+ await p1.getByRole("button",{name:"Save account loadout",exact:true}).click();
+ await p1.getByText(/Revision 1 · aegis/).waitFor();
+ await p1.getByRole("button",{name:"Wear saved loadout in HQ",exact:true}).click();
+ await p1.locator("#panel-hq").waitFor();
+ assert.equal(await p1.locator("#hq-suit").inputValue(),"aegis");
+ await p1.getByRole("button",{name:"04 Linked member",exact:true}).click();
+ for(const p of pages){
+  await p.getByRole("button",{name:"Genesis Live Prime",exact:true}).click();
+  await p.getByRole("checkbox",{name:/I consent to shared campus presence/}).check();
+ }
+ await p1.getByRole("button",{name:"Create live campus",exact:true}).click();
+ await p1.locator("#campus-code").waitFor();
+ await p2.getByLabel("Campus crew code",{exact:true}).fill(await p1.locator("#campus-code").textContent());
+ await p2.getByRole("button",{name:"Join live campus",exact:true}).click();
+ await p2.getByText(/2\/4 real participants/).waitFor();await p1.getByText(/2\/4 real participants/).waitFor();
+ await p1.locator("#campus-canvas").focus();
+ await p1.keyboard.down("KeyD");await p1.waitForFunction(()=>Number(document.querySelector("#campus-canvas").dataset.x)>165);await p1.keyboard.up("KeyD");
+ await p1.screenshot({path:"browser-evidence/genesis-live-prime.png",fullPage:true});
+ await p1.getByRole("button",{name:"Leave live campus",exact:true}).click();
+ await p2.getByText(/1\/4 real participants/).waitFor();
+ await p2.getByRole("button",{name:"Leave live campus",exact:true}).click();
  await p1.getByRole("button",{name:"Disconnect"}).click();
  await p1.getByRole("button",{name:"Connect member session"}).waitFor();
  await p1.getByLabel("Private pairing code from /terminal-link").fill(a);

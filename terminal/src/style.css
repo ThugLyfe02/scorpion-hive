@@ -40,3 +40,5 @@
 .live-tile.raid-pad{background:#33234a;color:#e6c4ff;border-color:#bc9af0}
 
 #foundry-consent{width:auto;margin-right:8px}
+
+#campus-canvas{display:block;width:100%;height:auto;max-width:960px;border:1px solid #5c8598;border-radius:12px;touch-action:none;background:#0b1520}#campus-consent{width:auto;margin-right:8px}#campus-code{color:var(--gold);overflow-wrap:anywhere}#campus-canvas+.live-controls button{touch-action:none;user-select:none}

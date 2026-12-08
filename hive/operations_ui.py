@@ -54,6 +54,9 @@ def register_operations(tree,guild,operators,ops,terminal_enabled,grok_enabled):
         if o["live_world"]:
             l=o["live_world"];s=l["sample"]
             e.add_field(name="HIVE LIVE // LAST OBSERVED",value=f"Sample age: {l['age_seconds']}s\nRooms: {s['rooms']} · avatars: {s['players']}\nCompleted rooms since process start: {s['completed']}\nAccepted steps: {s['accepted_steps']} · stale: {s['stale_steps']} · limited: {s['rate_limited']}\nNot a live guild census.",inline=False)
+        if o["campus"]:
+            x=o["campus"];s=x["sample"]
+            e.add_field(name="GENESIS LIVE PRIME",value=f"Sample age: {x['age_seconds']}s · rooms: {s['rooms']} · avatars: {s['players']}\nInput frames accepted: {s['inputs']} · rejected: {s['rejected']}\nCooperative completions: {s['cooperative_completions']} · process-local",inline=False)
         e.set_footer(text="Descriptive opt-in records, not verified engagement lift. Local practice is excluded.")
         await send(i,embed=e)
 

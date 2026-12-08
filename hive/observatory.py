@@ -81,5 +81,7 @@ class Observatory:
             observed,sample=live
             live={"age_seconds":max(0,round(time.monotonic()-observed,1)),"sample":dict(sample),
                   "qualification":"Last observed process-local room counters, not current guild presence."}
-        return {"current":p,"baseline":ref,"latest":self.decode(latest) if latest else None,
+        campus=getattr(self.store,"_campus_observation",None)
+        campus={"age_seconds":max(0,round(time.monotonic()-campus[0],1)),"sample":dict(campus[1])} if campus else None
+        return {"campus":campus,"current":p,"baseline":ref,"latest":self.decode(latest) if latest else None,
                 "comparison":compare(ref["data"],p) if ref else None,"live_world":live}

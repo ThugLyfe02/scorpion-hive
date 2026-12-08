@@ -1,3 +1,4 @@
+import {campusExperience} from "./campus.js";
 import {avatarExperience} from "./avatar.js";
 import {foundryExperience} from "./foundry.js";
 import {liveWorld} from "./live-world.js";
@@ -11,7 +12,7 @@ export function initLinked(launchWorld,applyAvatar){
  const content=el("member-content"),state=el("linked-state");
  let session=null, busy=false, liveRoom=null, lastRoom=null;
  const pollMs=15000;
- function stopLive(){liveRoom=null;lastRoom=null;shared?.stop();}
+ function stopLive(){liveRoom=null;lastRoom=null;shared?.stop();campus?.stop();}
  const make=(tag,text,klass)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(klass)n.className=klass;return n};
  function action(text,fn){const b=make("button",text);b.type="button";b.addEventListener("click",()=>run(fn));return b}
  function clear(){
@@ -393,7 +394,8 @@ export function initLinked(launchWorld,applyAvatar){
  const shared=liveWorld({api,content,heading,make,action,run,visible:()=>Boolean(session)&&!document.hidden&&!el("panel-linked").hidden});
  const foundry=foundryExperience({api,content,heading,make,action,run,launch:launchWorld});
  const avatar=avatarExperience({api,content,heading,make,action,run,apply:applyAvatar});
- const handlers={passport,mission,rooms,atlas,events,transfer,lab,progress,expeditions,vault,constellation,multiverse,oracle,civilization:world.civilization,cinema,odyssey:odyssey.campaign,triad,arcade,shared:shared.hub,foundry,avatar};
+ const campus=campusExperience({token:()=>session,content,heading,make,action,visible:()=>Boolean(session)&&!document.hidden&&!el("panel-linked").hidden});
+ const handlers={passport,mission,rooms,atlas,events,transfer,lab,progress,expeditions,vault,constellation,multiverse,oracle,civilization:world.civilization,cinema,odyssey:odyssey.campaign,triad,arcade,shared:shared.hub,foundry,avatar,campus:campus.hub};
  setInterval(()=>{if(session&&!busy&&!document.hidden&&!el("panel-linked").hidden)run(async()=>shared.poll(),true)},3000);
  // One opt-in room, no background-tab or hidden-panel polling; every request is
  // authenticated by the existing membership check. Busy user actions take priority.

@@ -10,6 +10,7 @@ class CampusTest(unittest.TestCase):
     def drive(self,p,mask,ticks):
         for _ in range(ticks):
             self.now+=.05;self.c.input(p,p.seq+1,mask);self.c.tick()
+        self.now+=.05;self.c.input(p,p.seq+1,0)
     def test_movement_lease_and_stale_input(self):
         x=self.a.x;self.drive(self.a,8,10);self.assertGreater(self.a.x,x+80)
         self.assertFalse(self.c.input(self.a,self.a.seq,8))
@@ -21,17 +22,13 @@ class CampusTest(unittest.TestCase):
         # Spawn A (140,320) -> (167,131); B (180,320) travels the
         # lower corridor, then crosses above the lower right barrier.
         self.drive(self.a,8,3);self.drive(self.a,1,21)
-        self.drive(self.b,8,14);self.drive(self.b,1,3)
-        self.drive(self.b,8,29);self.drive(self.b,2,19)
-        self.drive(self.b,8,25)
-        # Route may be stopped by central architecture; use a guaranteed
-        # corridor via y=230 and descend on the right.
-        self.drive(self.b,1,31);self.drive(self.b,8,60);self.drive(self.b,2,49)
-        # Separate geometry test below uses precise fixture positions;
-        # this one checks actual input cannot tunnel or move outside.
+        self.drive(self.b,8,22);self.drive(self.b,1,21)
+        self.drive(self.b,8,46);self.drive(self.b,2,42)
         self.assertFalse(blocked(self.b.x,self.b.y))
-        self.a.x,self.a.y=170,130;self.b.x,self.b.y=790,510
+        self.assertLess(abs(self.a.x-170)+abs(self.a.y-130),8)
+        self.assertLess(abs(self.b.x-790)+abs(self.b.y-510),8)
         self.a.mask=self.b.mask=0
+        self.r.sync_ticks=0
         for _ in range(39):self.c.tick()
         self.assertFalse(self.r.complete)
         self.c.tick();self.assertTrue(self.r.complete)

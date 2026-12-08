@@ -109,6 +109,7 @@ def install_campus(app,store,check_member):
             while True:
                 await asyncio.sleep(STEP)
                 campus.tick()
+                if campus.metrics["ticks"]%20==0:observe()
                 # No catch-up burst after a stalled process.
         task=asyncio.create_task(ticker())
         try:yield
@@ -129,7 +130,9 @@ def install_campus(app,store,check_member):
         tasks=[]
         try:
             await ws.prepare(request)
-            hello=await asyncio.wait_for(ws.receive_json(),5)
+            message=await asyncio.wait_for(ws.receive(),5)
+            if message.type!=WSMsgType.TEXT:raise ValueError("Invalid handshake.")
+            hello=message.json()
             if not isinstance(hello,dict) or set(hello)!={"token","code","consent"}:raise ValueError("Invalid handshake.")
             token=hello["token"]
             actor=await asyncio.to_thread(store.terminal_actor,token)
