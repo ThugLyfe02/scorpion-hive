@@ -34,6 +34,8 @@ def register_world(group,guild,store,operators=(),grok=None):
         # District dispatches are available from the direct grouped command.
         e.add_field(name="UNLOCKED CONTENT",value="Use /expedition district with an unlocked district ID to play its recovered transmission.",inline=False)
         buttons.extend([("Tribunal",tribunal.callback),("Olympiad",olympiad.callback),("Infinite Archive",archive.callback),("Collective discovery",discovery.callback)])
+        odyssey=group.get_command("odyssey")
+        if odyssey:buttons.append(("ODYSSEY",odyssey.get_command("hub").callback))
         e.set_footer(text="Oracle → Observatory · Multiverse → Citadel · Tribunal → Forum · Vault → Atlas")
         await send(i,embed=e,view=view(i,buttons))
     @world.command(name="city",description="Inspect the evolving community research institution")

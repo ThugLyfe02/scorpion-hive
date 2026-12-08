@@ -15,6 +15,8 @@ def passport_embed(p):
     e.add_field(name="Completed missions",value=str(p["completed"]))
     e.add_field(name="Genesis",value=str(p["genesis"]) if p["genesis"] else "Not assigned")
     e.add_field(name="Achievements",value=" · ".join(p["badges"]) or "Complete your first mission.",inline=False)
+    if p.get("odyssey_seal"):e.add_field(name="ODYSSEY",value="Archive Voyager")
+    if p.get("relay_seal"):e.add_field(name="Signal Relay",value="Relay Architect")
     if p.get("tribunal_completed"):e.add_field(name="Tribunal hearings",value=str(p["tribunal_completed"]))
     if p.get("olympiad_completed"):e.add_field(name="Olympiads completed",value=str(p["olympiad_completed"]))
     if p.get("city_contributions"):e.add_field(name="Civilization contributions",value=" · ".join(p["city_contributions"]),inline=False)

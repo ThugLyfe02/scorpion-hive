@@ -63,6 +63,20 @@ class LaunchPanel(discord.ui.View):
                     await cmd.callback(i)
                 b.callback=enter_world
                 self.add_item(b)
+        odyssey=expedition_group.get_command("odyssey") if isinstance(expedition_group,app_commands.Group) else None
+        self.has_odyssey=isinstance(odyssey,app_commands.Group)
+        if self.has_odyssey:
+            b=discord.ui.Button(label="ODYSSEY Campaign",custom_id="hive:launch:v4:odyssey:hub",style=discord.ButtonStyle.primary,row=2)
+            async def enter_odyssey(i):
+                if not self.authorized(i):
+                    await i.response.send_message("This panel is not available here.",ephemeral=True);return
+                group=tree.get_command("expedition",guild=guild)
+                odyssey=group.get_command("odyssey") if isinstance(group,app_commands.Group) else None
+                cmd=odyssey.get_command("hub") if isinstance(odyssey,app_commands.Group) else None
+                if not cmd:
+                    await i.response.send_message("Campaign unavailable.",ephemeral=True);return
+                await cmd.callback(i)
+            b.callback=enter_odyssey;self.add_item(b)
         if url:self.add_item(discord.ui.Button(label="Open Intelligence Terminal",url=terminal_url(url),row=2 if self.has_expeditions else 1))
     def authorized(self,i):
         return i.guild_id==self.guild_id and i.channel_id==self.channel_id and not i.user.bot
@@ -71,7 +85,7 @@ class LaunchPanel(discord.ui.View):
         await i.response.send_message("This panel is not available here.",ephemeral=True)
         return False
 
-def panel_embed(url=None,expeditions=False,world=False):
+def panel_embed(url=None,expeditions=False,world=False,odyssey=False):
     e=discord.Embed(title="SCORPION // ENTER NEXUS",color=0xD4AF37,
         description="Think beyond the obvious. Explore fictional market scenarios, build your research passport, and contribute evidence-backed discoveries.")
     e.add_field(name="01 — Discover",value="Enter NEXUS and choose your division. Your profile is optional and private by default.",inline=False)
@@ -80,6 +94,7 @@ def panel_embed(url=None,expeditions=False,world=False):
     if expeditions:
         e.add_field(name="04 — CLASSIFIED ARCHIVE",value="Assemble a crew for four multi-chapter mysteries, uncover solo Vault dossiers, and unlock the Constellation together. Explore Multiverse timelines and Oracle Trials from the archive. Eleven collectible completion seals across the experiences. No external AI subscription required.",inline=False)
     if world:e.add_field(name="05 — THE LIVING ARCHIVE",value="Build Civilization, enter Tribunal hearings, compete in founder-led Olympiads, and play independently reviewed member creations.",inline=False)
+    if odyssey:e.add_field(name="06 — ODYSSEY",value="Recover six experience checkpoints, unlock personalized numerical puzzles, and combine evidence in the two-person Signal Relay.",inline=False)
     if not url:e.add_field(name="Terminal",value="Web launch is not configured. All bot-native experiences remain available.",inline=False)
     e.set_footer(text="Educational community · no guaranteed returns · no real trading")
     return e
@@ -93,5 +108,5 @@ def register_launch(tree,guild,operators,channel_id,url):
             await i.response.send_message("Not authorized in this channel.",ephemeral=True);return
         if not confirm:
             await i.response.send_message("Run with confirm:true to publish one public panel here.",ephemeral=True);return
-        await i.response.send_message(embed=panel_embed(url,view.has_expeditions,view.has_world),view=view,allowed_mentions=discord.AllowedMentions.none())
+        await i.response.send_message(embed=panel_embed(url,view.has_expeditions,view.has_world,view.has_odyssey),view=view,allowed_mentions=discord.AllowedMentions.none())
     return view

@@ -278,4 +278,6 @@ def register_expeditions(tree,guild,store,operators=(),grok=None):
         if r is not None:await show_oracle(i,r)
     from .world_ui import register_world
     world=register_world(group,guild,store,operators,grok)
+    from .odyssey_ui import register_odyssey
+    register_odyssey(tree,group,guild,store)
     return group
