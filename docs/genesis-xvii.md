@@ -13,3 +13,5 @@ Optional Swarm mode changes tier only at completed wave boundaries using local w
 /founder-control capture:true records aggregate engagement baseline (hourly max, 64 retained); ordinary control compares against latest nonoverlapping available reference or earliest capture. Zero denominator undefined; no causal lift. Live room counters last-observed, process-local, may be stale. Local practice unmeasured. No new founder HTTP endpoints.
 ## Release boundary
 No live Mac upgrade or public Discord Activity, real mobile hardware, cross-host load or high-frequency network verification. No capital or trading authority. No additional paid dependencies.
+
+The FOUNDRY linked-browser fixture independently approves one synthetic world, then verifies private pending submissions, direct generated RIFT launch, and browser navigation with the existing linked session. The full raid backend test checks that moving off a phase pad revokes an already locked pulse. No member-facing founder approval endpoint was introduced.

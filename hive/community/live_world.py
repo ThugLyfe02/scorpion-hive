@@ -66,6 +66,7 @@ class LiveWorld:
             self.metrics["rate_limited"]+=1
             return False
         self.limits[actor]=now;self.limits.move_to_end(actor)
+        while len(self.limits)>512:self.limits.popitem(last=False)
         return True
     def leave(self,actor,binding=None):
         for code,r in list(self.rooms.items()):

@@ -315,6 +315,24 @@ try{
  await p1.screenshot({path:"browser-evidence/hive-live.png",fullPage:true});
  await p1.getByRole("button",{name:"Leave shared room",exact:true}).click();
  await p1.getByRole("button",{name:"Create private crew",exact:true}).waitFor();
+ // Approved creator world opens the actual generated RIFT sector; pending
+ // submissions remain private. Existing linked session remains isolated.
+ await p1.getByRole("button",{name:"FOUNDRY Worlds",exact:true}).click();
+ await p1.getByRole("button",{name:"Launch The approved expedition",exact:true}).waitFor();
+ await p1.getByLabel("World title",{exact:true}).fill("Private browser world");
+ await p1.getByLabel("Foundry world code",{exact:true}).fill("BROWSER-PRIVATE-01");
+ await p1.getByRole("checkbox",{name:/I consent to publication/}).check();
+ await p1.getByRole("button",{name:"Submit world for review",exact:true}).click();
+ await p1.getByRole("heading",{name:"Private browser world",exact:true}).waitFor();
+ await p2.getByRole("button",{name:"FOUNDRY Worlds",exact:true}).click();
+ await p2.getByRole("button",{name:"Launch The approved expedition",exact:true}).waitFor();
+ assert.equal(await p2.getByRole("heading",{name:"Private browser world",exact:true}).count(),0);
+ await p1.screenshot({path:"browser-evidence/foundry.png",fullPage:true});
+ await p1.getByRole("button",{name:"Launch The approved expedition",exact:true}).click();
+ await p1.locator("#panel-rift").waitFor();
+ await p1.getByText("WORLD FOUNDRY-CI-01",{exact:true}).waitFor();
+ await p1.getByRole("button",{name:"Pause",exact:true}).click();
+ await p1.getByRole("button",{name:"04 Linked member",exact:true}).click();
  await p1.getByRole("button",{name:"Disconnect"}).click();
  await p1.getByRole("button",{name:"Connect member session"}).waitFor();
  await p1.getByLabel("Private pairing code from /terminal-link").fill(a);

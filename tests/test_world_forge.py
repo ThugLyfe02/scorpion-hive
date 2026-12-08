@@ -25,6 +25,7 @@ class FoundryTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             s=Research(Path(d)/"db");s.enroll("a","initiate")
             with self.assertRaises(ValueError):s.foundry_submit("a","Bad seed","<script>",True)
+            with self.assertRaises(ValueError):s.foundry_submit("a","Bad seed","ß",True)
             r=s.foundry_submit("a","World title","TEST-1",True)
             for reviewer in ("1","2"):s.foundry_review(reviewer,r["id"],r["digest"],"approve",{"1","2"})
             self.assertTrue(s.foundry_retire("1",r["id"],"Moderation test",{"1","2"}))

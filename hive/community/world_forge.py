@@ -5,11 +5,10 @@ or official rewards. The trusted bundled generator defines every layout.
 """
 import re
 import secrets
-import json
 from .qualification import canonical_digest
 
 GENERATOR="infinite-v1"
-SEED=re.compile(r"[A-Z0-9-]{1,24}")
+SEED=re.compile(r"[A-Za-z0-9-]{1,24}")
 ID=re.compile(r"world-[0-9a-f]{20}")
 
 class WorldForge:
@@ -46,7 +45,7 @@ class WorldForge:
         if consent is not True:raise ValueError("Explicit publication consent required.")
         if not isinstance(title,str) or not 3<=len(title.strip())<=60 or not all(c.isprintable() for c in title):
             raise ValueError("Use a printable title of 3–60 characters.")
-        if not isinstance(seed,str) or not SEED.fullmatch(seed.strip().upper()):raise ValueError("Invalid world code.")
+        if not isinstance(seed,str) or not SEED.fullmatch(seed.strip()):raise ValueError("Invalid world code.")
         title=title.strip();seed=seed.strip().upper();p=self._foundry_content(title,seed);digest=canonical_digest(p)
         with self.tx() as db:
             self._profile(db,actor)
