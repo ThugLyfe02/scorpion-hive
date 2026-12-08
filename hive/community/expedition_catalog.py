@@ -72,3 +72,19 @@ EPISODES={
       ("A recovery assumption became a new failure mode.","CI did not establish actual restore readiness.","The team created evidence before touching the live system.")),
  )),
 }
+
+# Fictional mathematical escape room, using the existing crew transaction engine.
+EPISODES["heist-v1"]=Episode("THE HEIST","A fictional archive sealed itself after a bad proof. Reconstruct three mathematical keys with your crew.","Archive Locksmith",(
+ Chapter("01 // The probability lock","The lock requires the probability of at least one six in two independent fair die rolls.",
+   ("A die misses six with probability 5/6.","The two rolls are independent.","The lock wants the complement of no six."),
+   ("1/6","11/36","1/3"),1,
+   ("One roll is not two rolls.","The complement calculation unlocks the chamber.","Adding the probabilities double-counts two sixes.")),
+ Chapter("02 // The corrupted ledger","A fictional account of 100 research units loses 40%. What percentage increase from its new value restores 100?",
+   ("The remaining amount is 60 units.","The missing amount is 40 units.","The denominator must be the current amount."),
+   ("40%","60%","66⅔%"),2,
+   ("The original denominator was incorrectly retained.","Sixty percent of sixty is only thirty-six.","Forty divided by sixty gives two-thirds.")),
+ Chapter("03 // The dependency door","Three archives contain 12, 18 and 30 records. The door opens when all three complete their respective repeating checks together for the first time.",
+   ("Use the least common multiple, not the sum.","12 = 2² × 3; 18 = 2 × 3².","30 = 2 × 3 × 5; take the maximum prime exponents."),
+   ("180","60","360"),0,
+   ("2² × 3² × 5 = 180. The archive opens.","Sixty is not divisible by eighteen.","Three hundred sixty works later but is not the first common multiple.")),
+))

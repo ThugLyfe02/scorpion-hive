@@ -81,7 +81,7 @@ def register_expeditions(tree,guild,store):
             e.add_field(name=episode["title"],value=episode["teaser"],inline=False)
             buttons.append(("Create "+episode["title"],lambda j,id=episode["id"]:create.callback(j,id)))
         available=[x for x in r["rooms"] if x["participants"]<3][:3]
-        for room in available[:2]:
+        for room in available[:1]:
             e.add_field(name="RECRUITING // "+room["title"],value=f"{room['code']} · {room['participants']}/3 analysts",inline=False)
             buttons.append(("Join "+room["code"],lambda j,code=room["code"]:join.callback(j,code)))
         for room in r["mine"][:1]:
