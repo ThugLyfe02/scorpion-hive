@@ -47,7 +47,7 @@ def app_for(store,static_root,check_member):
                 if not isinstance(body,dict):return await error("Invalid request.",400)
             except (ValueError,web.HTTPException):return await error("Invalid request.",400)
             action=request.match_info["action"]
-            if action not in {"pair","passport","mission","answer","rooms","join","room","vote","atlas","events","progress","transfer","transfer-answer","lessons","lesson","lesson-answer","logout"}:
+            if action not in {"pair","passport","mission","answer","rooms","join","room","vote","atlas","events","progress","transfer","transfer-answer","lessons","lesson","lesson-answer","expedition-hub","expedition-create","expedition-join","expedition-start","expedition-status","expedition-reveal","expedition-vote","expedition-leave","logout"}:
                 return await error("Unknown member action.",404)
             if action=="pair":
                 try:
@@ -99,6 +99,20 @@ def app_for(store,static_root,check_member):
                         result={"lesson":await asyncio.to_thread(store.play_lesson,actor,lesson)}
                     else:
                         result=await asyncio.to_thread(store.answer_lesson,actor,lesson,body.get("answer"))
+                elif action=="expedition-hub":
+                    result=await asyncio.to_thread(store.expedition_hub,actor)
+                elif action=="expedition-create":
+                    result=await asyncio.to_thread(store.expedition_create,actor,body.get("episode"))
+                elif action in ("expedition-join","expedition-start","expedition-status","expedition-reveal","expedition-vote","expedition-leave"):
+                    fn={"expedition-join":store.expedition_join,"expedition-start":store.expedition_start,
+                        "expedition-status":store.expedition_status,"expedition-reveal":store.expedition_reveal,
+                        "expedition-vote":store.expedition_vote,"expedition-leave":store.expedition_leave}[action]
+                    code=body.get("code")
+                    args=[actor,code]
+                    if action in ("expedition-reveal","expedition-vote"):args.append(body.get("chapter"))
+                    if action=="expedition-vote":args.append(body.get("answer"))
+                    if action=="expedition-leave" and body.get("confirm") is not True:raise ValueError("Explicit confirmation required.")
+                    result=await asyncio.to_thread(fn,*args)
                 elif action=="logout":
                     await asyncio.to_thread(store.revoke_terminal,actor)
                     result={"revoked":True}

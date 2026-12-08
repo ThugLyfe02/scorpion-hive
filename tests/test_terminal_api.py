@@ -61,3 +61,24 @@ class TerminalTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.request("lesson-answer",{"lesson":999,"answer":1},t)).status,400)
         self.assertEqual((await (await self.request("progress",{},t)).json())["progress"]["completed"],1)
         self.assertEqual((await self.request("release-approve",{},t)).status,404)
+
+    async def test_expedition_shared_state_and_stale_chapter(self):
+        a=await self.pair("a");b=await self.pair("b")
+        r=await self.request("expedition-create",{"episode":"fracture-v1","actor":"b"},a)
+        self.assertEqual(r.status,200);data=await r.json();code=data["code"]
+        self.assertEqual((await self.request("expedition-status",{"code":code},b)).status,400)
+        await self.request("expedition-join",{"code":code},b)
+        r=await self.request("expedition-start",{"code":code},a);self.assertEqual(r.status,200)
+        data=await r.json();self.assertNotIn("answer",data)
+        self.assertEqual((await self.request("expedition-vote",{"code":code,"chapter":0,"answer":1},a)).status,400)
+        for chapter,answer in enumerate((1,0,2)):
+            for token in (a,b):
+                r=await self.request("expedition-reveal",{"code":code,"chapter":chapter},token);self.assertEqual(r.status,200)
+            for token in (a,b):
+                r=await self.request("expedition-vote",{"code":code,"chapter":chapter,"answer":answer},token);self.assertEqual(r.status,200)
+            self.assertEqual((await self.request("expedition-vote",{"code":code,"chapter":chapter,"answer":answer},a)).status,400)
+        self.assertEqual((await r.json())["state"],"complete")
+        self.assertEqual(self.s.passport("a")["expedition_seals"],["Fracture Archivist"])
+        self.assertEqual(self.s.passport("b")["points"],0)
+        self.members.remove("b")
+        self.assertEqual((await self.request("expedition-status",{"code":code},b)).status,403)

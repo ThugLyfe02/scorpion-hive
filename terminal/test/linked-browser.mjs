@@ -66,6 +66,43 @@ try{
   assert.equal(await p.evaluate(()=>localStorage.length+sessionStorage.length),0);
   await p.screenshot({path:"browser-evidence/linked-room-"+i+".png",fullPage:true});
  }
+ // Cross-browser, three-chapter shared expedition against the canonical API.
+ for(const p of pages)await p.getByRole("button",{name:"Classified expeditions",exact:true}).click();
+ await p1.getByRole("button",{name:"Create THE FRACTURE",exact:true}).click();
+ await p1.getByText(/Crew code:/).waitFor();
+ await p2.getByRole("button",{name:"Classified expeditions",exact:true}).click();
+ await p2.getByRole("button",{name:/Join THE FRACTURE/}).click();
+ await p1.getByRole("button",{name:"Refresh dossier",exact:true}).click();
+ await p1.getByRole("button",{name:"Launch expedition",exact:true}).click();
+ await p2.getByRole("button",{name:"Refresh dossier",exact:true}).click();
+ await p2.getByText(/EYES ONLY/).waitFor();
+ assert.match(await p1.locator(".expedition-secret").textContent(),/14 minutes/);
+ assert.match(await p2.locator(".expedition-secret").textContent(),/same screenshot/);
+ await p1.getByRole("button",{name:"Decrypt & share clue",exact:true}).click();
+ await p2.getByRole("button",{name:"Decrypt & share clue",exact:true}).click();
+ await p1.getByRole("button",{name:"Refresh dossier",exact:true}).click();
+ await p1.getByText(/Evidence Architect \/ crew/).waitFor();
+ await p1.screenshot({path:"browser-evidence/expedition-private.png",fullPage:true});
+ const decisions=["Verify independent, timestamped sources","Stress executable prices and available depth","Rebuild the replay from point-in-time records"];
+ for(let n=0;n<decisions.length;n++){
+  if(n>0){
+   for(const p of pages)await p.getByRole("button",{name:"Decrypt & share clue",exact:true}).click();
+  }
+  await p1.getByRole("button",{name:decisions[n],exact:true}).click();
+  await p1.getByText("1/2 decisions locked",{exact:true}).waitFor();
+  await p2.getByRole("button",{name:decisions[n],exact:true}).click();
+  await p1.getByRole("button",{name:"Refresh dossier",exact:true}).click();
+  if(n<2)await p1.getByRole("button",{name:"Decrypt & share clue",exact:true}).waitFor();
+ }
+ for(const p of pages){
+  await p.getByRole("heading",{name:"Dossier resolved",exact:true}).waitFor();
+  await p.getByText("3/3 supported team decisions",{exact:true}).waitFor();
+  await p.getByText("Fracture Archivist",{exact:true}).waitFor();
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ }
+ await p2.screenshot({path:"browser-evidence/expedition-resolved.png",fullPage:true});
+ await p1.getByRole("button",{name:"Passport & DNA",exact:true}).click();
+ await p1.getByText("Fracture Archivist",{exact:true}).waitFor();
  await p1.getByRole("button",{name:"Disconnect"}).click();
  await p1.getByRole("button",{name:"Connect member session"}).waitFor();
  await p1.getByLabel("Private pairing code from /terminal-link").fill(a);

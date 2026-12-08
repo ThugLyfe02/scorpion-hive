@@ -33,7 +33,10 @@ export function initLinked(){
   for(const [label,value] of [["Division",p.division],["Rank",p.rank],["Educational XP",p.points],["Completed missions",p.completed]]){
    const box=make("div",undefined,"metric");box.append(make("small",label),make("strong",String(value)));grid.append(box);
   }
-  content.append(grid,make("h3","Intelligence DNA"));
+  content.append(grid,make("h3","Expedition seals"));
+  for(const seal of p.expedition_seals||[])content.append(make("span",seal,"expedition-seal"));
+  if(!(p.expedition_seals||[]).length)content.append(make("p","Complete a crew expedition to unlock a seal.","fine"));
+  content.append(make("h3","Intelligence DNA"));
   for(const [topic,r] of Object.entries(data.dna))content.append(make("p",topic+" · Foundations "+r.initial_correct+"/"+r.initial_attempted+" · Transfer "+r.transfer_correct+"/"+r.transfer_attempted));
   if(!Object.keys(data.dna).length)content.append(make("p","No topic-level assessment evidence yet."));
   content.append(make("p","Small samples describe educational activity, not aptitude or trading ability.","fine"));
@@ -114,7 +117,73 @@ export function initLinked(){
   }
   content.append(grid,make("p","Observed opt-in activity, not membership, individual rank or investment performance.","fine"));
  }
- const handlers={passport,mission,rooms,atlas,events,transfer,lab,progress};
+ async function expeditions(){
+  stopLive();
+  const r=await api("expedition-hub");heading("Classified expedition archive");
+  content.append(make("p","Three chapters. Two or three real analysts. Private clues and locked crew decisions. No prizes or financial risk."));
+  const catalog=make("div",undefined,"expedition-catalog");
+  for(const e of r.episodes){
+   const card=make("article",undefined,"expedition-card");
+   card.append(make("small","CLASSIFIED / "+e.id.toUpperCase()),make("h3",e.title),make("p",e.teaser),
+     action("Create "+e.title,async()=>showExpedition(await api("expedition-create",{episode:e.id}))));
+   catalog.append(card);
+  }
+  content.append(catalog,make("h3","Recruiting crews"));
+  for(const room of r.rooms.filter(x=>x.participants<3))content.append(action("Join "+room.title+" · "+room.code,async()=>showExpedition(await api("expedition-join",{code:room.code}))));
+  if(!r.rooms.length)content.append(make("p","No crews are recruiting. Start an expedition and invite another member."));
+  content.append(make("h3","Your dossiers"));
+  for(const room of r.mine)content.append(action("Open "+room.title+" · "+room.code,async()=>showExpedition(await api("expedition-status",{code:room.code}))));
+  content.append(make("h3","Your seals"));
+  for(const seal of r.seals)content.append(make("span",seal,"expedition-seal"));
+ }
+ async function showExpedition(r){
+  stopLive();
+  heading(r.title);
+  const badge=make("p",r.state.toUpperCase()+" / "+r.participants+"/3 ANALYSTS","eyebrow");
+  content.append(badge,make("p","Crew code: "+r.code,"fine"),make("p",r.role,"expedition-role"),make("p",r.teaser));
+  const track=make("div",undefined,"expedition-track");
+  for(let i=0;i<r.chapters;i++){
+   const done=i<r.chapter,step=make("span",String(i+1).padStart(2,"0"),done?"done":i===r.chapter?"current":"");
+   if(i===r.chapter)step.setAttribute("aria-current","step");
+   track.append(step);
+  }
+  content.append(track);
+  if(r.history.length){
+   const last=r.history.at(-1);
+   const panel=make("article",undefined,"lineage");
+   panel.append(make("small","LAST TRANSMISSION"),make("p",last.outcome));
+   content.append(panel);
+  }
+  if(r.expired||r.state==="abandoned")content.append(make("p","Signal lost. No penalty; return to the archive."));
+  else if(r.state==="lobby"){
+   content.append(make("p","Share the crew code privately with an enrolled member or ask them to join from the archive."));
+   if(r.participants>=2)content.append(action("Launch expedition",async()=>showExpedition(await api("expedition-start",{code:r.code}))));
+  }else if(r.state==="active"){
+   content.append(make("h3",r.chapter_title),make("p",r.briefing));
+   const secret=make("article",undefined,"expedition-secret");
+   secret.append(make("small","EYES ONLY / YOUR CLASSIFIED CLUE"),make("p",r.private_clue));
+   content.append(secret,make("h3","Shared intelligence"));
+   for(const x of r.shared){
+    const clue=make("article",undefined,"lineage");
+    clue.append(make("small",x.role+" / "+x.source),make("p",x.clue));content.append(clue);
+   }
+   if(!r.shared.length)content.append(make("p","No clues have been shared."));
+   content.append(make("p",r.votes+"/"+r.participants+" decisions locked","verdict"));
+   if(!r.revealed)content.append(action("Decrypt & share clue",async()=>showExpedition(await api("expedition-reveal",{code:r.code,chapter:r.chapter}))));
+   else if(!r.voted)r.choices.forEach((c,n)=>content.append(action(c,async()=>showExpedition(await api("expedition-vote",{code:r.code,chapter:r.chapter,answer:n})))));
+   else content.append(make("p","Decision locked. Refresh to retrieve the next transmission."));
+  }else if(r.state==="complete"){
+   content.append(make("h3","Dossier resolved"),make("p",r.correct+"/"+r.chapters+" supported team decisions","verdict"));
+   for(const h of r.history)content.append(make("p","Chapter "+(h.chapter+1)+" · "+h.outcome));
+   if(r.seal)content.append(make("span",r.seal,"expedition-seal"),make("p","Passport seal recorded. No additional XP.","fine"));
+  }
+  content.append(action("Refresh dossier",async()=>showExpedition(await api("expedition-status",{code:r.code}))),action("Expedition archive",expeditions));
+  if(!r.expired&&["active","lobby"].includes(r.state))content.append(action("Leave crew",async()=>{
+   content.append(make("p","Withdraw from this unfinished crew? Existing seals remain."),
+    action("Confirm leave",async()=>{await api("expedition-leave",{code:r.code,confirm:true});await expeditions()}));
+  }));
+ }
+ const handlers={passport,mission,rooms,atlas,events,transfer,lab,progress,expeditions};
  // One opt-in room, no background-tab or hidden-panel polling; every request is
  // authenticated by the existing membership check. Busy user actions take priority.
  setInterval(()=>{

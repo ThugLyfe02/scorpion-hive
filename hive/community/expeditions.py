@@ -190,15 +190,15 @@ class Expeditions:
                 db.execute("UPDATE expeditions SET state='abandoned' WHERE code=?",(code,))
             elif r["state"]=="active" and self.clock()<r["expires"]:self._exp_resolve(db,r)
             return True
-    def erase(self,actor):
-        # Existing erasure cascades member identities, votes and seals. Reconcile
-        # abandoned crews afterwards; no identity or raw member text in history.
-        result=super().erase(actor)
-        with self.tx() as db:
-            db.execute("""UPDATE expeditions SET state='abandoned' WHERE
-                (state='active' AND (SELECT COUNT(*) FROM expedition_members m WHERE m.code=expeditions.code)<2)
-                OR (state='lobby' AND NOT EXISTS(SELECT 1 FROM expedition_members m WHERE m.code=expeditions.code))""")
-        return result
+    def _after_erase(self,db,actor):
+        super()._after_erase(db,actor)
+        db.execute("""UPDATE expeditions SET state='abandoned' WHERE
+            (state='active' AND (SELECT COUNT(*) FROM expedition_members m WHERE m.code=expeditions.code)<2)
+            OR (state='lobby' AND NOT EXISTS(SELECT 1 FROM expedition_members m WHERE m.code=expeditions.code))""")
+        # If a third member erases their profile, remaining locked decisions
+        # may now constitute a complete round. Resolve in the same transaction.
+        for r in db.execute("SELECT * FROM expeditions WHERE state='active' AND expires>?",(self.clock(),)).fetchall():
+            self._exp_resolve(db,r)
     def _passport(self,db,actor):
         p=super()._passport(db,actor)
         p["expedition_seals"]=[EPISODES[x[0]].seal for x in db.execute("SELECT episode FROM expedition_seals WHERE actor=? ORDER BY earned,episode",(actor,)) if x[0] in EPISODES]

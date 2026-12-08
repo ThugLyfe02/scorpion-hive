@@ -115,7 +115,13 @@ class Community:
     def erase(self, actor):
         with self.tx() as db:
             db.execute("DELETE FROM genesis_roster WHERE actor=?", (actor,))
-            return db.execute("DELETE FROM profiles WHERE actor=?", (actor,)).rowcount == 1
+            changed=db.execute("DELETE FROM profiles WHERE actor=?", (actor,)).rowcount == 1
+            self._after_erase(db,actor)
+            return changed
+
+    def _after_erase(self,db,actor):
+        """Additive subclass cleanup shares the profile erasure transaction."""
+        pass
 
     def assign_genesis(self, actor, ordinal):
         """Operator-only caller; ordinal from a verified roster, not enrollment order."""

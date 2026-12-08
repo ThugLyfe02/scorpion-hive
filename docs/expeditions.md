@@ -21,3 +21,6 @@ removes identities, votes and seals; anonymized previously resolved authored
 chapter outcomes remain. Existing launch panel custom IDs are untouched.
 One grouped command uses the remaining top-level slot. Do not add new
 top-level commands without consolidation and full tree qualification.
+
+## Linked Terminal
+The same crew state, private clues, locked votes, archives and seals are available through the authenticated member API and linked browser interface. The browser never submits actor IDs or awards seals locally. CI exercises a full three-chapter session across two independent browser contexts, with real SQLite state and simulated Discord membership. Profile erasure and crew reconciliation share one transaction. The live Discord Activity still requires public HTTPS and an actual SDK/client acceptance test.
