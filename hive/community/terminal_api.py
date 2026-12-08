@@ -5,6 +5,7 @@ No cookies, CORS, query-string tokens or provider credentials in the browser.
 """
 import asyncio
 import hashlib
+import time
 from .live_world import LiveWorld
 from pathlib import Path
 from aiohttp import web
@@ -13,6 +14,9 @@ def app_for(store,static_root,check_member):
     app=web.Application(client_max_size=4096)
     gate=asyncio.Semaphore(8)
     live=LiveWorld()
+    def observe_live():
+        store._live_world_observation=(time.monotonic(),live.status())
+    observe_live()
     root=Path(static_root).resolve()
 
     async def error(message,status):
@@ -70,6 +74,7 @@ def app_for(store,static_root,check_member):
                 return await error("Shared world rate limit; retry shortly.",429)
             if not await check_member(actor):
                 live.leave(actor)
+                observe_live()
                 await asyncio.to_thread(store.revoke_terminal,actor)
                 return await error("Scorpion guild membership required.",403)
             try:
@@ -242,6 +247,8 @@ def app_for(store,static_root,check_member):
                     result={"revoked":True}
                 else:return await error("Unknown member action.",404)
             except (ValueError,TypeError):return await error("Action unavailable or invalid. Refresh and try again.",400)
+            finally:
+                if action.startswith("live-") or action=="logout":observe_live()
             return web.json_response(result)
     for path in ("/","/app.js","/style.css"):app.router.add_get(path,static)
     app.router.add_get("/healthz",health)

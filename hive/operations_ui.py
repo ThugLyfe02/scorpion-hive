@@ -27,7 +27,7 @@ def register_operations(tree,guild,operators,ops,terminal_enabled,grok_enabled):
         return (lambda path:github_get(path,token)) if token else None
 
     @tree.command(name="founder-control",description="Founder: private HIVE operational observatory",guild=guild)
-    async def control(i:discord.Interaction):
+    async def control(i:discord.Interaction,capture:bool=False):
         if not await begin(i):return
         r=await invoke(i,ops.status)
         if r is None:return
@@ -40,6 +40,21 @@ def register_operations(tree,guild,operators,ops,terminal_enabled,grok_enabled):
         e.add_field(name="HYPERION",value=f"Diagnostic samples: {r['diagnostic_samples']}\nProcess-local p95 ms: {r['diagnostic_p95_ms']}")
         last=r["last_diagnostic"]
         e.add_field(name="OMEGA / ANTIBODY",value=("Last synthetic contracts: "+("passed" if last["passed"] else "failed")) if last else "No diagnostic executed yet.")
+        o=await invoke(i,ops.observation,capture)
+        if o is None:return
+        c=o["current"];w=c["current_7d"]
+        e.add_field(name="OBSERVATORY // COMPLETION EVIDENCE",value=f"7-day distinct completers: {w['members']}\n7-day completion records: {w['completions']}\nLifetime distinct completers: {c['distinct_completers']}",inline=False)
+        if o["latest"]:
+            x=o["latest"];e.add_field(name="SEALED AGGREGATE SNAPSHOT",value=f"#{x['id']} · digest {x['digest'][:16]}…\nCapture uses no individual member activity history.",inline=False)
+        else:e.add_field(name="BASELINE",value="Use /founder-control capture:true to record the first aggregate baseline.",inline=False)
+        if o["comparison"]:
+            comp=o["comparison"];d=comp["delta"];members=d["weekly_members"];records=d["weekly_completions"]
+            ratio=lambda x:"undefined (zero baseline)" if x["ratio"] is None else str(x["ratio"])+"×"
+            e.add_field(name="BASELINE COMPARISON",value=f"7-day members: {members['before']} → {members['after']} ({ratio(members)})\n7-day records: {records['before']} → {records['after']} ({ratio(records)})\nWindows overlap: {comp['windows_overlap']}. Not causal lift.",inline=False)
+        if o["live_world"]:
+            l=o["live_world"];s=l["sample"]
+            e.add_field(name="HIVE LIVE // LAST OBSERVED",value=f"Sample age: {l['age_seconds']}s\nRooms: {s['rooms']} · avatars: {s['players']}\nCompleted rooms since process start: {s['completed']}\nAccepted steps: {s['accepted_steps']} · stale: {s['stale_steps']} · limited: {s['rate_limited']}\nNot a live guild census.",inline=False)
+        e.set_footer(text="Descriptive opt-in records, not verified engagement lift. Local practice is excluded.")
         await send(i,embed=e)
 
     @tree.command(name="hive-diagnostic",description="Founder: run bounded synthetic contract diagnostics",guild=guild)

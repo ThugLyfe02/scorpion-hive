@@ -57,6 +57,8 @@ class Operations:
                 id INTEGER PRIMARY KEY, kind TEXT NOT NULL, digest TEXT NOT NULL,
                 report TEXT NOT NULL, occurred REAL NOT NULL);
             """)
+        from .observatory import Observatory
+        self.observatory=Observatory(store,operators,clock)
         self._lock=threading.Lock()
         self._samples=deque(maxlen=256)
         self._started=time.monotonic()
@@ -127,9 +129,14 @@ class Operations:
             with self._sample_lock:self._samples.append((time.perf_counter()-start)*1000)
             self._lock.release()
 
+    def observation(self,actor,capture=False):
+        self.authorize(actor)
+        if capture:self.observatory.capture(actor)
+        return self.observatory.report(actor)
+
     def status(self,actor):
         self.authorize(actor)
-        with self.store.tx() as db:
+        with self.store.read_tx() as db:
             last=db.execute("SELECT report,occurred FROM ops_diagnostic ORDER BY id DESC LIMIT 1").fetchone()
             releases=db.execute("SELECT COUNT(*) FROM ops_release WHERE revoked IS NULL").fetchone()[0]
         # Samples are per-process, never presented as trading latency.
