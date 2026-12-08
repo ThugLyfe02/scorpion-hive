@@ -85,5 +85,5 @@ export function initHQ(navigate){
  }
  window.addEventListener("blur",stop);window.addEventListener("focus",()=>{if(!panel.hidden)start()});
  document.addEventListener("visibilitychange",()=>{if(document.hidden)stop();else if(!panel.hidden)start()});
- sync();draw();return {enter(){start();canvas.focus({preventScroll:true})},leave:stop};
+ sync();draw();return {enter(){start();canvas.focus({preventScroll:true})},leave:stop,equip(v){if(!Object.hasOwn(SUITS,v.suit))throw Error("Invalid suit");customize(h,v.armor,v.aura);h.suit=v.suit;el("hq-suit").value=v.suit;el("hq-armor").value=v.armor;el("hq-aura").value=v.aura;draw()}};
 }

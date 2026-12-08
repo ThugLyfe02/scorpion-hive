@@ -1,0 +1,31 @@
+import tempfile
+import unittest
+from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
+from hive.community.research import Research
+
+class AvatarTest(unittest.TestCase):
+    def test_unlock_and_durable_revision(self):
+        with tempfile.TemporaryDirectory() as d:
+            path=Path(d)/"db";s=Research(path)
+            for a in ("a","b"):s.enroll(a,"initiate")
+            with self.assertRaises(ValueError):s.avatar_equip("a",0,"aegis","standard","none")
+            s.submit("a","risk-001-v1",1)
+            def equip(_):
+                try:return s.avatar_equip("a",0,"aegis","standard","none")
+                except ValueError:return None
+            with ThreadPoolExecutor(max_workers=4) as p:results=list(p.map(equip,range(4)))
+            self.assertEqual(sum(r is not None for r in results),1)
+            self.assertEqual(Research(path).avatar("a")["equipped"]["suit"],"aegis")
+            self.assertEqual(s.avatar("b")["revision"],0)
+            s.erase("a")
+            with s.read_tx() as db:self.assertEqual(db.execute("SELECT COUNT(*) FROM avatar_loadouts").fetchone()[0],0)
+    def test_creator_dependency_rechecked(self):
+        with tempfile.TemporaryDirectory() as d:
+            s=Research(Path(d)/"db");s.enroll("a","initiate")
+            r=s.foundry_submit("a","A new world","AVATAR-01",True)
+            for reviewer in ("1","2"):s.foundry_review(reviewer,r["id"],r["digest"],"approve",{"1","2"})
+            self.assertEqual(s.avatar_equip("a",0,"foundry","standard","none")["equipped"]["suit"],"foundry")
+            s.foundry_withdraw("a",r["id"])
+            self.assertEqual(s.avatar("a")["equipped"]["suit"],"phantom")
+            self.assertEqual(s.avatar("a")["saved"]["suit"],"foundry")

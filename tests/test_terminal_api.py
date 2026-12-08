@@ -217,3 +217,12 @@ class TerminalTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await (await self.request("foundry-hub",{},b)).json())["published"][0]["seed"],"TEST-01")
         self.assertEqual((await self.request("foundry-withdraw",{"id":v["id"],"confirm":True},b)).status,400)
         self.assertEqual((await self.request("foundry-withdraw",{"id":v["id"],"confirm":True},a)).status,200)
+
+    async def test_avatar_authority(self):
+        a=await self.pair("a");b=await self.pair("b")
+        self.s.submit("a","risk-001-v1",1)
+        body={"actor":"b","revision":0,"suit":"aegis","armor":"standard","aura":"none"}
+        self.assertEqual((await self.request("avatar-equip",body,b)).status,400)
+        self.assertEqual((await self.request("avatar-equip",body,a)).status,200)
+        self.assertEqual((await self.request("avatar-equip",body,a)).status,400)
+        self.assertEqual((await (await self.request("avatar",{},b)).json())["equipped"]["suit"],"phantom")

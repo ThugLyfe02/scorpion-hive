@@ -19,6 +19,7 @@ from .signal_relay import SignalRelay
 from .referrals import Referrals
 from .arcade import Arcade
 from .world_forge import WorldForge
+from .avatar import Avatar
 from .catalog import BY_ID
 from .adaptive import TOPICS
 
@@ -35,7 +36,7 @@ def digest(token):
         raise ValueError("Invalid or expired access credential.")
     return hashlib.sha256(token.encode("ascii")).hexdigest()
 
-class Linked(WorldForge,Arcade,Referrals,SignalRelay,Odyssey,InfiniteArchive,Olympiad,Civilization,OracleTrials,Multiverse,Vault,Expeditions,Collective):
+class Linked(Avatar,WorldForge,Arcade,Referrals,SignalRelay,Odyssey,InfiniteArchive,Olympiad,Civilization,OracleTrials,Multiverse,Vault,Expeditions,Collective):
     def __init__(self,path,clock=None):
         super().__init__(path,clock)
         with self.tx() as db:

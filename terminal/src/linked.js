@@ -1,3 +1,4 @@
+import {avatarExperience} from "./avatar.js";
 import {foundryExperience} from "./foundry.js";
 import {liveWorld} from "./live-world.js";
 import {arcadeExperience} from "./arcade.js";
@@ -5,7 +6,7 @@ import {odysseyExperiences} from "./odyssey.js";
 import {worldExperiences} from "./world.js";
 import {cinemaExperience} from "./cinema.js";
 // All identity, answers and scores in linked mode are server-owned.
-export function initLinked(launchWorld){
+export function initLinked(launchWorld,applyAvatar){
  const el=id=>document.getElementById(id);
  const content=el("member-content"),state=el("linked-state");
  let session=null, busy=false, liveRoom=null, lastRoom=null;
@@ -391,7 +392,8 @@ export function initLinked(launchWorld){
  const arcade=arcadeExperience({api,content,heading,make,action,run,stopLive});
  const shared=liveWorld({api,content,heading,make,action,run,visible:()=>Boolean(session)&&!document.hidden&&!el("panel-linked").hidden});
  const foundry=foundryExperience({api,content,heading,make,action,run,launch:launchWorld});
- const handlers={passport,mission,rooms,atlas,events,transfer,lab,progress,expeditions,vault,constellation,multiverse,oracle,civilization:world.civilization,cinema,odyssey:odyssey.campaign,triad,arcade,shared:shared.hub,foundry};
+ const avatar=avatarExperience({api,content,heading,make,action,run,apply:applyAvatar});
+ const handlers={passport,mission,rooms,atlas,events,transfer,lab,progress,expeditions,vault,constellation,multiverse,oracle,civilization:world.civilization,cinema,odyssey:odyssey.campaign,triad,arcade,shared:shared.hub,foundry,avatar};
  setInterval(()=>{if(session&&!busy&&!document.hidden&&!el("panel-linked").hidden)run(async()=>shared.poll(),true)},3000);
  // One opt-in room, no background-tab or hidden-panel polling; every request is
  // authenticated by the existing membership check. Busy user actions take priority.
