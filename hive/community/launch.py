@@ -31,7 +31,22 @@ class LaunchPanel(discord.ui.View):
                 await cmd.callback(i)
             b.callback=action
             self.add_item(b)
-        if url:self.add_item(discord.ui.Button(label="Open Intelligence Terminal",url=terminal_url(url),row=1))
+        self.has_expeditions=isinstance(tree.get_command("expedition",guild=guild),app_commands.Group)
+        if self.has_expeditions:
+            for label,name in (("Classified Expeditions","hub"),("Mirage Vault","vault"),("The Constellation","constellation")):
+                b=discord.ui.Button(label=label,custom_id="hive:launch:v2:expedition:"+name,
+                    style=discord.ButtonStyle.primary if name=="hub" else discord.ButtonStyle.secondary,row=1)
+                async def explore(i,name=name):
+                    if not self.authorized(i):
+                        await i.response.send_message("This panel is not available here.",ephemeral=True);return
+                    group=tree.get_command("expedition",guild=guild)
+                    cmd=group.get_command(name) if isinstance(group,app_commands.Group) else None
+                    if cmd is None:
+                        await i.response.send_message("Experience unavailable.",ephemeral=True);return
+                    await cmd.callback(i)
+                b.callback=explore
+                self.add_item(b)
+        if url:self.add_item(discord.ui.Button(label="Open Intelligence Terminal",url=terminal_url(url),row=2 if self.has_expeditions else 1))
     def authorized(self,i):
         return i.guild_id==self.guild_id and i.channel_id==self.channel_id and not i.user.bot
     async def interaction_check(self,i):
@@ -39,12 +54,14 @@ class LaunchPanel(discord.ui.View):
         await i.response.send_message("This panel is not available here.",ephemeral=True)
         return False
 
-def panel_embed(url=None):
+def panel_embed(url=None,expeditions=False):
     e=discord.Embed(title="SCORPION // ENTER NEXUS",color=0xD4AF37,
         description="Think beyond the obvious. Explore fictional market scenarios, build your research passport, and contribute evidence-backed discoveries.")
     e.add_field(name="01 — Discover",value="Enter NEXUS and choose your division. Your profile is optional and private by default.",inline=False)
     e.add_field(name="02 — Challenge",value="Complete a mission or explore Black Swan. Join an announced War Room to collaborate.",inline=False)
     e.add_field(name="03 — Evolve",value="Your official record follows you across the bot and linked Terminal when enabled.",inline=False)
+    if expeditions:
+        e.add_field(name="04 — CLASSIFIED ARCHIVE",value="Assemble a crew for three multi-chapter mysteries, uncover solo Vault dossiers, and unlock the Constellation together. Six collectible Passport seals. No external AI subscription required.",inline=False)
     if not url:e.add_field(name="Terminal",value="Web launch is not configured. All bot-native experiences remain available.",inline=False)
     e.set_footer(text="Educational community · no guaranteed returns · no real trading")
     return e
@@ -58,5 +75,5 @@ def register_launch(tree,guild,operators,channel_id,url):
             await i.response.send_message("Not authorized in this channel.",ephemeral=True);return
         if not confirm:
             await i.response.send_message("Run with confirm:true to publish one public panel here.",ephemeral=True);return
-        await i.response.send_message(embed=panel_embed(url),view=view,allowed_mentions=discord.AllowedMentions.none())
+        await i.response.send_message(embed=panel_embed(url,view.has_expeditions),view=view,allowed_mentions=discord.AllowedMentions.none())
     return view

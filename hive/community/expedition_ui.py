@@ -19,7 +19,13 @@ def register_expeditions(tree,guild,store):
     async def call(i,fn,*args):
         if not await begin(i):return None
         try:return await asyncio.to_thread(fn,str(i.user.id),*args)
-        except ValueError as e:await send(i,str(e));return None
+        except ValueError as e:
+            if str(e)=="Initialize your optional profile first.":
+                cmd=tree.get_command("nexus",guild=guild)
+                if cmd:
+                    await send(i,"Choose a division to opt in before opening the archive.",view=ActionView(i.user.id,guild.id,[("Enter NEXUS",cmd.callback)]))
+                    return None
+            await send(i,str(e));return None
         except Exception:await send(i,"Expedition unavailable. Refresh your dossier before trying again.");return None
     def action(i,items):
         return ActionView(i.user.id,guild.id,items)
@@ -27,7 +33,7 @@ def register_expeditions(tree,guild,store):
         e=discord.Embed(title="SCORPION // "+r["title"],color=GOLD)
         e.description=r["teaser"]
         code=r["code"];chapter=r["chapter"]
-        e.add_field(name="CREW CHANNEL",value=f"Code: \`{code}\` · {r['participants']}/3 analysts · {r['state'].upper()}",inline=False)
+        e.add_field(name="CREW CHANNEL",value=f"Code: `{code}` · {r['participants']}/3 analysts · {r['state'].upper()}",inline=False)
         e.add_field(name="YOUR CLASSIFIED ROLE",value=r["role"],inline=False)
         buttons=[]
         if r["history"]:

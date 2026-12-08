@@ -32,3 +32,27 @@ class LaunchTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(terminal_url("https://example.org"),"https://example.org/")
         for value in ("http://example.org","https://user@example.org","https://example.org?token=1","https://example.org/a"):
             with self.assertRaises(ValueError):terminal_url(value)
+
+    async def test_new_public_buttons_preserve_legacy_ids(self):
+        from hive.community.launch import ACTIONS
+        c=discord.Client(intents=discord.Intents.none())
+        t=app_commands.CommandTree(c);g=discord.Object(id=123)
+        group=app_commands.Group(name="expedition",description="test")
+        calls=[]
+        @group.command(name="hub")
+        async def hub(i:discord.Interaction):calls.append(i.user.id)
+        @group.command(name="vault")
+        async def vault(i:discord.Interaction):pass
+        @group.command(name="constellation")
+        async def constellation(i:discord.Interaction):pass
+        t.add_command(group,guild=g)
+        v=register_launch(t,g,{999},789,"https://example.org")
+        self.assertTrue(v.is_persistent())
+        self.assertEqual([b.custom_id for b in v.children[:5]],["hive:launch:v1:"+n for _,n in ACTIONS])
+        self.assertEqual(len(v.children),9)
+        b=next(b for b in v.children if b.custom_id=="hive:launch:v2:expedition:hub")
+        await b.callback(interaction(channel=888));self.assertEqual(calls,[])
+        await b.callback(interaction());self.assertEqual(calls,[456])
+        i=interaction(999);await t.get_command("hive-launch-panel",guild=g).callback(i,True)
+        self.assertIn("CLASSIFIED ARCHIVE",str(i.response.send_message.call_args.kwargs["embed"].to_dict()))
+        await c.close()
