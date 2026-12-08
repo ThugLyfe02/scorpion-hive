@@ -1,3 +1,4 @@
+import {initRift} from "./rift.js";
 import {initLinked} from "./linked.js";
 import {DiscordSDK} from "@discord/embedded-app-sdk";
 import scenario from "../../hive/community/scenarios.json";
@@ -7,10 +8,12 @@ const el=id=>document.getElementById(id);
 const make=(tag,text,klass)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(klass)n.className=klass;return n};
 let session=newPractice(scenario);
 let activeTopic=transfer[0].id;
+const rift=initRift();
 const visited=()=>new Set([scenario.start,...session.trail.map(x=>x.to)]);
 function panel(name,focus=true){
- for(const n of ["scenario","transfer","passport","linked"]){el("panel-"+n).hidden=n!==name}
+ for(const n of ["scenario","transfer","passport","linked","rift"]){el("panel-"+n).hidden=n!==name}
  for(const b of document.querySelectorAll("[data-panel]"))b.setAttribute("aria-pressed",String(b.dataset.panel===name));
+ if(name==="rift")rift.enter();else rift.leave();
  render();
  if(focus)el("workspace").focus();
 }
