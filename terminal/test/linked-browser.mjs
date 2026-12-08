@@ -385,6 +385,12 @@ try{
  await p1.locator("#panel-rift").waitFor();
  await p1.getByRole("button",{name:"Pause",exact:true}).click();
  await p1.getByRole("button",{name:"04 Linked member",exact:true}).click();
+ await p1.getByRole("button",{name:/Metropolis/i}).click();
+ await p1.getByRole("button",{name:"Enter chapter THE DISSONANT STAR",exact:true}).click();
+ await p1.getByRole("button",{name:"One",exact:true}).click();
+ await p1.getByRole("button",{name:"Evaluate separately without rewriting the decision-time record",exact:true}).click();
+ await p1.getByText("2/2 supported decisions",{exact:true}).waitFor();
+ await p1.screenshot({path:"browser-evidence/genesis-chronicles.png",fullPage:true});
  await p1.getByRole("button",{name:"Disconnect"}).click();
  await p1.getByRole("button",{name:"Connect member session"}).waitFor();
  await p1.getByLabel("Private pairing code from /terminal-link").fill(a);

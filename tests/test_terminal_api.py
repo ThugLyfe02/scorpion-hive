@@ -273,3 +273,45 @@ class TerminalTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.request("studio-review",{"id":v["id"]},a)).status,404)
         for op in ("1","2"):self.s.studio_review(op,v["id"],v["digest"],"approve",{"1","2"})
         self.assertEqual((await (await self.request("studio-play",{"id":v["id"]},b)).json())["map"],m)
+
+    async def test_interrupted_socket_resumes_exact_slot_with_same_session(self):
+        import asyncio
+        from aiohttp import WSMsgType
+        a=await self.pair("a");b=await self.pair("b")
+        x=await self.client.ws_connect("/campus")
+        await x.send_json({"token":a,"code":None,"consent":True})
+        r=await x.receive_json(timeout=5);code=r["code"]
+        await x.send_json({"seq":0,"mask":8})
+        for _ in range(12):
+            r=await x.receive_json(timeout=2)
+            if r["ack"]==0 and r["players"][0]["x"]>140:break
+        self.assertGreater(r["players"][0]["x"],140)
+        await x.send_json({"seq":1,"mask":0})
+        for _ in range(12):
+            r=await x.receive_json(timeout=2)
+            if r["ack"]==1:break
+        self.assertEqual(r["ack"],1);pos=r["players"][0]["x"]
+        await x.close(code=1001)
+        for _ in range(20):
+            if self.s._campus_observation[1].get("reserved_slots")==1:break
+            await asyncio.sleep(.05)
+        self.assertEqual(self.s._campus_observation[1]["reserved_slots"],1)
+        async with self.client.ws_connect("/campus") as wrong:
+            await wrong.send_json({"token":b,"code":code,"consent":True,"resume":True})
+            msg=await wrong.receive(timeout=5)
+            self.assertIn(msg.type,(WSMsgType.CLOSE,WSMsgType.CLOSED,WSMsgType.CLOSING))
+        async with self.client.ws_connect("/campus") as resumed:
+            await resumed.send_json({"token":a,"code":code,"consent":True,"resume":True})
+            r=await resumed.receive_json(timeout=5)
+            self.assertEqual(r["type"],"welcome");self.assertEqual(r["you"],0)
+            self.assertEqual(r["players"][0]["x"],pos);self.assertEqual(r["ack"],-1)
+            await resumed.close(code=1000)
+    async def test_civic_api_uses_session_actor_and_live_gate(self):
+        a=await self.pair("a");b=await self.pair("b")
+        body={"chapter":"convergence","stage":0,"choice":2,"actor":"b"}
+        self.assertEqual((await self.request("genesis-answer",body,a)).status,400)
+        self.s.record_convergence(("a","b"))
+        for x in ("a","b"):self.s.metropolis_support(x,"convergence")
+        self.assertEqual((await self.request("genesis-answer",body,a)).status,200)
+        r=await self.request("genesis-chapter",{"chapter":"convergence"},b)
+        self.assertEqual((await r.json())["stage"],0)

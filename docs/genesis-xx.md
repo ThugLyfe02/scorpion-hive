@@ -27,3 +27,6 @@ resume binding, and release qualification. No autonomous deployment.
 
 ## Genesis Chronicles
 Six districts unlock two-stage original narrative chapters after current evidence reaches the construction threshold. First decisions lock, receipts are durable, incomplete chapters pause if evidence withdraws, completed debriefs remain historical. Published custom maps now qualify for the existing creator path and Foundry cosmetic; withdrawal re-evaluates eligibility. Aggregate participation counts include civic chapter completions. No repeat XP or professional skill claims.
+
+## Qualification
+Cross-language map contract qualification generates 512 deterministic cases in Python and compares browser JavaScript acceptance, normalized geometry and graph statistics. The socket integration test interrupts a real loopback WebSocket, rejects another account's resume attempt and checks position and input reset on the original session. Browser qualification exercises an unlocked civic chapter with synthetic profiles. No real Discord or internet transport test.
