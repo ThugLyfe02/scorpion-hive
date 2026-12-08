@@ -136,6 +136,22 @@ try{
  await p1.getByRole("button",{name:"Compare timelines",exact:true}).click();
  await p1.getByRole("heading",{name:"COUNTERFACTUAL REVIEW",exact:true}).waitFor();
  await p1.screenshot({path:"browser-evidence/multiverse-review.png",fullPage:true});
+ await p1.getByRole("button",{name:"Oracle Trials",exact:true}).click();
+ await p1.getByRole("button",{name:"Begin FIRST PRINCIPLES",exact:true}).click();
+ for(const [i,value] of [31,64,7,69,70,38].entries()){
+  await p1.getByText("QUESTION "+(i+1)+"/6",{exact:true}).waitFor();
+  await p1.getByLabel("Probability estimate",{exact:true}).fill(String(value));
+  await p1.getByRole("button",{name:"Lock estimate",exact:true}).click();
+ }
+ await p1.getByRole("heading",{name:"Mathematical debrief",exact:true}).waitFor();
+ await p1.getByText("Oracle Initiate: probability-v1",{exact:true}).waitFor();
+ assert.equal(await p1.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ await p1.screenshot({path:"browser-evidence/oracle-debrief.png",fullPage:true});
+ await p1.getByRole("button",{name:"Passport & DNA",exact:true}).click();
+ await p1.getByText("Oracle Initiate: probability-v1",{exact:true}).waitFor();
+ await p2.getByRole("button",{name:"Passport & DNA",exact:true}).click();
+ await p2.getByRole("heading",{name:"Official Research Passport"}).waitFor();
+ assert.equal(await p2.getByText("Oracle Initiate: probability-v1",{exact:true}).count(),0);
  await p1.getByRole("button",{name:"Disconnect"}).click();
  await p1.getByRole("button",{name:"Connect member session"}).waitFor();
  await p1.getByLabel("Private pairing code from /terminal-link").fill(a);

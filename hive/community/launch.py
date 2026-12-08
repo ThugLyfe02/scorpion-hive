@@ -61,7 +61,7 @@ def panel_embed(url=None,expeditions=False):
     e.add_field(name="02 — Challenge",value="Complete a mission or explore Black Swan. Join an announced War Room to collaborate.",inline=False)
     e.add_field(name="03 — Evolve",value="Your official record follows you across the bot and linked Terminal when enabled.",inline=False)
     if expeditions:
-        e.add_field(name="04 — CLASSIFIED ARCHIVE",value="Assemble a crew for three multi-chapter mysteries, uncover solo Vault dossiers, and unlock the Constellation together. Six collectible Passport seals. No external AI subscription required.",inline=False)
+        e.add_field(name="04 — CLASSIFIED ARCHIVE",value="Assemble a crew for three multi-chapter mysteries, uncover solo Vault dossiers, and unlock the Constellation together. Explore Multiverse timelines and Oracle Trials from the archive. Ten collectible completion seals across the experiences. No external AI subscription required.",inline=False)
     if not url:e.add_field(name="Terminal",value="Web launch is not configured. All bot-native experiences remain available.",inline=False)
     e.set_footer(text="Educational community · no guaranteed returns · no real trading")
     return e

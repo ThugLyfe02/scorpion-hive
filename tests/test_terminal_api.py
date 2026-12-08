@@ -115,3 +115,17 @@ class TerminalTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(r.status,200);self.assertLess((await r.json())["delta"]["evidence"],0)
         self.assertEqual(len(self.s.passport("a")["multiverse_seals"]),1)
         self.assertEqual(self.s.passport("b")["multiverse_seals"],[])
+
+    async def test_oracle_lock_and_private_debrief(self):
+        a=await self.pair("a");b=await self.pair("b")
+        r=await self.request("oracle-open",{"trial":"probability-v1","actor":"b"},a)
+        self.assertEqual(r.status,200);self.assertNotIn("debrief",await r.json())
+        self.assertEqual((await self.request("oracle-answer",{"trial":"probability-v1","stage":0,"probability":31},b)).status,400)
+        for n,estimate in enumerate((31,64,7,69,70,38)):
+            r=await self.request("oracle-answer",{"trial":"probability-v1","stage":n,"probability":estimate},a)
+            self.assertEqual(r.status,200)
+            if n<5:self.assertNotIn("debrief",await r.json())
+            self.assertEqual((await self.request("oracle-answer",{"trial":"probability-v1","stage":n,"probability":100},a)).status,400)
+        data=await r.json();self.assertTrue(data["complete"]);self.assertEqual(len(data["debrief"]),6)
+        self.assertEqual(self.s.passport("b")["oracle_seals"],[])
+        self.assertEqual(len(self.s.passport("a")["oracle_seals"]),1)

@@ -41,6 +41,8 @@ export function initLinked(){
   if(!(p.vault_seals||[]).length)content.append(make("p","Investigate a solo dossier to recover a seal.","fine"));
   content.append(make("h3","Timeline seals"));
   for(const seal of p.multiverse_seals||[])content.append(make("span",seal,"expedition-seal"));
+  content.append(make("h3","Oracle seals"));
+  for(const seal of p.oracle_seals||[])content.append(make("span",seal,"expedition-seal"));
   content.append(make("h3","Intelligence DNA"));
   for(const [topic,r] of Object.entries(data.dna))content.append(make("p",topic+" · Foundations "+r.initial_correct+"/"+r.initial_attempted+" · Transfer "+r.transfer_correct+"/"+r.transfer_attempted));
   if(!Object.keys(data.dna).length)content.append(make("p","No topic-level assessment evidence yet."));
@@ -295,7 +297,56 @@ export function initLinked(){
   }
   content.append(action("Multiverse hub",multiverse));
  }
- const handlers={passport,mission,rooms,atlas,events,transfer,lab,progress,expeditions,vault,constellation,multiverse};
+ async function oracle(){
+  stopLive();
+  const {trials}=await api("oracle-hub");heading("ORACLE TRIALS");
+  content.append(make("p","Estimate exact probabilities. Six locked decisions per trial. The mathematical explanations unlock when all six are submitted."));
+  for(const t of trials){
+   const card=make("article",undefined,"expedition-card");
+   card.append(make("h3",t.title.split("//").at(-1).trim()),
+    action((t.started?"Resume ":"Begin ")+t.title.split("//").at(-1).trim(),async()=>showOracle(await api("oracle-open",{trial:t.id}))));
+   content.append(card);
+  }
+ }
+ async function showOracle(r){
+  heading(r.title);
+  if(r.complete){
+   content.append(make("h3","Mathematical debrief"));
+   const metrics=make("div",undefined,"metric-grid");
+   for(const [label,value] of [["Expected Brier regret",r.regret.toFixed(6)],["Neutral 50% reference",r.neutral_regret.toFixed(6)]]){
+    const m=make("div",undefined,"metric oracle-metric");m.append(make("small",label),make("strong",value));metrics.append(m);
+   }
+   content.append(metrics,make("p","Lower is better. This measures squared error against known authored probabilities, not realized forecasting calibration.","fine"));
+   for(const [i,q] of r.debrief.entries()){
+    const card=make("article",undefined,"lineage");
+    card.append(make("small","QUESTION "+(i+1)),make("p",q.prompt));
+    const bars=make("div",undefined,"oracle-bars");
+    for(const [label,value] of [["Your estimate",q.estimate],["Exact probability",q.percent]]){
+     const line=make("div"),track=make("div",undefined,"oracle-track"),fill=make("span",undefined,"oracle-fill");
+     fill.style.width=value+"%";track.append(fill);
+     line.append(make("p",label+" · "+value+"%","fine"),track);bars.append(line);
+    }
+    card.append(bars,make("p",q.explanation));content.append(card);
+   }
+   content.append(make("span",r.seal,"expedition-seal"));
+  }else{
+   content.append(make("p","QUESTION "+(r.stage+1)+"/"+r.total,"eyebrow"),make("p",r.prompt,"brief"));
+   const form=make("form"),label=make("label","Your probability estimate (0–100%)"),field=make("input");
+   field.type="number";field.min="0";field.max="100";field.step="1";field.required=true;
+   field.setAttribute("aria-label","Probability estimate");field.value="50";
+   label.append(field);
+   const button=make("button","Lock estimate","primary");button.type="submit";
+   form.append(label,button);
+   form.addEventListener("submit",e=>{e.preventDefault();run(async()=>{
+    const value=field.valueAsNumber;
+    if(!Number.isInteger(value)||value<0||value>100)throw Error("Enter an integer probability between 0 and 100.");
+    await showOracle(await api("oracle-answer",{trial:r.id,stage:r.stage,probability:value}));
+   })});
+   content.append(form,make("p","Your first estimate is locked. No score or exact answer is shown until the final question.","fine"));
+  }
+  content.append(action("Oracle archive",oracle));
+ }
+ const handlers={passport,mission,rooms,atlas,events,transfer,lab,progress,expeditions,vault,constellation,multiverse,oracle};
  // One opt-in room, no background-tab or hidden-panel polling; every request is
  // authenticated by the existing membership check. Busy user actions take priority.
  setInterval(()=>{

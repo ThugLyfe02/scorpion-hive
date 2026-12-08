@@ -47,7 +47,7 @@ def app_for(store,static_root,check_member):
                 if not isinstance(body,dict):return await error("Invalid request.",400)
             except (ValueError,web.HTTPException):return await error("Invalid request.",400)
             action=request.match_info["action"]
-            if action not in {"pair","passport","mission","answer","rooms","join","room","vote","atlas","events","progress","transfer","transfer-answer","lessons","lesson","lesson-answer","expedition-hub","expedition-create","expedition-join","expedition-start","expedition-status","expedition-reveal","expedition-vote","expedition-leave","vault-hub","vault-open","vault-inspect","vault-answer","constellation","multiverse-hub","multiverse-start","multiverse-status","multiverse-choice","multiverse-compare","multiverse-abandon","logout"}:
+            if action not in {"pair","passport","mission","answer","rooms","join","room","vote","atlas","events","progress","transfer","transfer-answer","lessons","lesson","lesson-answer","expedition-hub","expedition-create","expedition-join","expedition-start","expedition-status","expedition-reveal","expedition-vote","expedition-leave","vault-hub","vault-open","vault-inspect","vault-answer","constellation","multiverse-hub","multiverse-start","multiverse-status","multiverse-choice","multiverse-compare","multiverse-abandon","oracle-hub","oracle-open","oracle-answer","logout"}:
                 return await error("Unknown member action.",404)
             if action=="pair":
                 try:
@@ -136,6 +136,12 @@ def app_for(store,static_root,check_member):
                 elif action=="multiverse-abandon":
                     if body.get("confirm") is not True:raise ValueError("Explicit confirmation required.")
                     result=await asyncio.to_thread(store.multiverse_abandon,actor,body.get("run"))
+                elif action=="oracle-hub":
+                    result={"trials":await asyncio.to_thread(store.oracle_hub,actor)}
+                elif action=="oracle-open":
+                    result=await asyncio.to_thread(store.oracle_open,actor,body.get("trial"))
+                elif action=="oracle-answer":
+                    result=await asyncio.to_thread(store.oracle_answer,actor,body.get("trial"),body.get("stage"),body.get("probability"))
                 elif action=="logout":
                     await asyncio.to_thread(store.revoke_terminal,actor)
                     result={"revoked":True}
