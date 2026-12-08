@@ -194,4 +194,6 @@ def register_odyssey(tree,parent,guild,store):
         if r is not None:await show_recovery(i,r)
     from .referral_ui import register_referrals
     register_referrals(group,guild,store)
+    from .arcade_ui import register_arcade
+    register_arcade(group,guild,store)
     return group

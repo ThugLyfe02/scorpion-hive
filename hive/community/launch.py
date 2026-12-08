@@ -90,6 +90,19 @@ class LaunchPanel(discord.ui.View):
                     await i.response.send_message("TRIAD unavailable.",ephemeral=True);return
                 await cmd.callback(i)
             b.callback=enter_triad;self.add_item(b)
+        self.has_arcade=self.has_odyssey and odyssey.get_command("arcade") is not None
+        if self.has_arcade:
+            b=discord.ui.Button(label="AFTER DARK Arcade",custom_id="hive:launch:v6:odyssey:arcade",style=discord.ButtonStyle.primary,row=2)
+            async def enter_arcade(i):
+                if not self.authorized(i):
+                    await i.response.send_message("This panel is not available here.",ephemeral=True);return
+                group=tree.get_command("expedition",guild=guild)
+                od=group.get_command("odyssey") if isinstance(group,app_commands.Group) else None
+                cmd=od.get_command("arcade") if isinstance(od,app_commands.Group) else None
+                if not cmd:
+                    await i.response.send_message("Arcade unavailable.",ephemeral=True);return
+                await cmd.callback(i)
+            b.callback=enter_arcade;self.add_item(b)
         if url:self.add_item(discord.ui.Button(label="Open Intelligence Terminal",url=terminal_url(url),row=2 if self.has_expeditions else 1))
     def authorized(self,i):
         return i.guild_id==self.guild_id and i.channel_id==self.channel_id and not i.user.bot
@@ -98,7 +111,7 @@ class LaunchPanel(discord.ui.View):
         await i.response.send_message("This panel is not available here.",ephemeral=True)
         return False
 
-def panel_embed(url=None,expeditions=False,world=False,odyssey=False,triad=False):
+def panel_embed(url=None,expeditions=False,world=False,odyssey=False,triad=False,arcade=False):
     e=discord.Embed(title="SCORPION // ENTER NEXUS",color=0xD4AF37,
         description="Think beyond the obvious. Explore fictional market scenarios, build your research passport, and contribute evidence-backed discoveries.")
     e.add_field(name="01 — Discover",value="Enter NEXUS and choose your division. Your profile is optional and private by default.",inline=False)
@@ -109,6 +122,7 @@ def panel_embed(url=None,expeditions=False,world=False,odyssey=False,triad=False
     if world:e.add_field(name="05 — THE LIVING ARCHIVE",value="Build Civilization, enter Tribunal hearings, compete in founder-led Olympiads, and play independently reviewed member creations.",inline=False)
     if odyssey:e.add_field(name="06 — ODYSSEY",value="Recover six experience checkpoints, unlock personalized numerical puzzles, and combine evidence in the two-person Signal Relay.",inline=False)
     if triad:e.add_field(name="07 — TRIAD",value="Introduce three interested friends. Earn the Network Architect Passport seal and a bonus dossier when all three qualify. Optional; no cash rewards or forced recruitment.",inline=False)
+    if arcade:e.add_field(name="08 — AFTER DARK",value="Repair the reactor, navigate the Phantom archive, and break the Zero Signal cipher. Earn game seals and Grand Architect. No referrals required.",inline=False)
     if not url:e.add_field(name="Terminal",value="Web launch is not configured. All bot-native experiences remain available.",inline=False)
     e.set_footer(text="Educational community · no guaranteed returns · no real trading")
     return e
@@ -122,5 +136,5 @@ def register_launch(tree,guild,operators,channel_id,url):
             await i.response.send_message("Not authorized in this channel.",ephemeral=True);return
         if not confirm:
             await i.response.send_message("Run with confirm:true to publish one public panel here.",ephemeral=True);return
-        await i.response.send_message(embed=panel_embed(url,view.has_expeditions,view.has_world,view.has_odyssey,view.has_triad),view=view,allowed_mentions=discord.AllowedMentions.none())
+        await i.response.send_message(embed=panel_embed(url,view.has_expeditions,view.has_world,view.has_odyssey,view.has_triad,view.has_arcade),view=view,allowed_mentions=discord.AllowedMentions.none())
     return view
