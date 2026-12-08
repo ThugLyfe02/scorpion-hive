@@ -1,0 +1,178 @@
+"""GENESIS LIVE PRIME: small, ephemeral, authoritative continuous world.
+
+The aiohttp event loop exclusively owns room state. Clients supply direction
+bits, never coordinates, elapsed time, collision outcomes or rewards.
+"""
+import asyncio
+import math
+import re
+import secrets
+import time
+from dataclasses import dataclass, field
+from aiohttp import web, WSMsgType
+
+WIDTH,HEIGHT=960,640
+RADIUS=12
+STEP=.05
+SPEED=180
+LEASE=.40
+MAX_ROOMS=4
+MAX_PEERS=4
+MAX_SOCKETS=20
+WALLS=((0,0,960,24),(0,616,960,24),(0,24,24,592),(936,24,24,592),
+       (320,24,32,220),(608,396,32,220),(420,266,120,108))
+PADS=((170,130),(790,510))
+CODE=re.compile(r"[0-9a-f]{16}")
+
+def blocked(x,y):
+    return any((x-max(a,min(x,a+w)))**2+(y-max(b,min(y,b+h)))**2<RADIUS**2 for a,b,w,h in WALLS)
+
+@dataclass
+class Pilot:
+    slot:int
+    x:float
+    y:float
+    suit:str
+    seq:int=-1
+    mask:int=0
+    until:float=0
+    next_input:float=0
+
+@dataclass
+class Room:
+    code:str
+    pilots:dict=field(default_factory=dict)
+    sync_ticks:int=0
+    complete:bool=False
+    ticks:int=0
+
+class Campus:
+    def __init__(self,clock=time.monotonic):
+        self.clock=clock
+        self.rooms={}
+        self.sockets=set()
+        self.metrics={"rooms_created":0,"connections":0,"inputs":0,"rejected":0,"cooperative_completions":0,"ticks":0}
+    def join(self,actor,code,suit,consent):
+        if consent is not True:raise ValueError("Presence consent required.")
+        if any(actor in r.pilots for r in self.rooms.values()):raise ValueError("Already connected.")
+        if code is None:
+            if len(self.rooms)>=MAX_ROOMS:raise ValueError("Campus capacity reached.")
+            code=secrets.token_hex(8);room=Room(code);self.rooms[code]=room;self.metrics["rooms_created"]+=1
+        elif not isinstance(code,str) or not CODE.fullmatch(code) or code not in self.rooms:
+            raise ValueError("Room unavailable.")
+        else:room=self.rooms[code]
+        if len(room.pilots)>=MAX_PEERS:raise ValueError("Room full.")
+        slot=next(i for i in range(MAX_PEERS) if all(p.slot!=i for p in room.pilots.values()))
+        p=Pilot(slot,140+slot*40,320,suit)
+        room.pilots[actor]=p;self.metrics["connections"]+=1
+        return room,p
+    def leave(self,actor,expected=None):
+        for code,r in list(self.rooms.items()):
+            p=r.pilots.get(actor)
+            if p is not None and (expected is None or p is expected):
+                del r.pilots[actor];r.sync_ticks=0
+                if not r.pilots:del self.rooms[code]
+    def input(self,p,seq,mask):
+        now=self.clock()
+        if type(seq) is not int or not p.seq<seq<=2**31-1 or type(mask) is not int or not 0<=mask<=15 or now<p.next_input:
+            self.metrics["rejected"]+=1;return False
+        p.seq=seq;p.mask=mask;p.until=now+LEASE;p.next_input=now+.045
+        self.metrics["inputs"]+=1;return True
+    def tick(self):
+        now=self.clock();self.metrics["ticks"]+=1
+        for r in self.rooms.values():
+            r.ticks+=1
+            for p in r.pilots.values():
+                mask=p.mask if now<p.until else 0
+                dx=int(bool(mask&8))-int(bool(mask&4));dy=int(bool(mask&2))-int(bool(mask&1))
+                m=math.hypot(dx,dy) or 1
+                x=p.x+dx/m*SPEED*STEP;y=p.y+dy/m*SPEED*STEP
+                if not blocked(x,p.y):p.x=x
+                if not blocked(p.x,y):p.y=y
+            present=[{p.slot for p in r.pilots.values() if math.hypot(p.x-x,p.y-y)<=27} for x,y in PADS]
+            occupied=any(a!=b for a in present[0] for b in present[1])
+            if not r.complete:
+                r.sync_ticks=r.sync_ticks+1 if occupied else 0
+                if r.sync_ticks>=40:r.complete=True;self.metrics["cooperative_completions"]+=1
+    def view(self,r,p):
+        return {"type":"snapshot","code":r.code,"you":p.slot,"tick":r.ticks,"ack":p.seq,
+                "players":[{"slot":v.slot,"x":round(v.x,2),"y":round(v.y,2),"suit":v.suit} for v in sorted(r.pilots.values(),key=lambda p:p.slot)],
+                "progress":min(40,r.sync_ticks),"complete":r.complete}
+    def status(self):
+        return {**self.metrics,"rooms":len(self.rooms),"players":sum(len(r.pilots) for r in self.rooms.values()),"sockets":len(self.sockets)}
+
+def install_campus(app,store,check_member):
+    campus=Campus()
+    def observe():store._campus_observation=(time.monotonic(),campus.status())
+    async def life(app):
+        async def ticker():
+            while True:
+                await asyncio.sleep(STEP)
+                campus.tick()
+                # No catch-up burst after a stalled process.
+        task=asyncio.create_task(ticker())
+        try:yield
+        finally:
+            task.cancel()
+            await asyncio.gather(task,return_exceptions=True)
+    app.cleanup_ctx.append(life)
+    async def shutdown(app):
+        await asyncio.gather(*(ws.close(code=1001,message=b"Server shutdown") for ws in tuple(campus.sockets)),return_exceptions=True)
+    app.on_shutdown.append(shutdown)
+
+    async def socket(request):
+        # Browser bearer token is supplied in the initial message, never URL.
+        # No cookie authentication or cross-origin credential reliance.
+        if len(campus.sockets)>=MAX_SOCKETS:return web.Response(status=429)
+        ws=web.WebSocketResponse(max_msg_size=1024,heartbeat=15,compress=False)
+        campus.sockets.add(ws);actor=None;pilot=None
+        tasks=[]
+        try:
+            await ws.prepare(request)
+            hello=await asyncio.wait_for(ws.receive_json(),5)
+            if not isinstance(hello,dict) or set(hello)!={"token","code","consent"}:raise ValueError("Invalid handshake.")
+            token=hello["token"]
+            actor=await asyncio.to_thread(store.terminal_actor,token)
+            if not await asyncio.wait_for(check_member(actor),5):raise ValueError("Membership required.")
+            avatar=await asyncio.to_thread(store.avatar,actor)
+            # Revalidate after the external membership check.
+            if await asyncio.to_thread(store.terminal_actor,token)!=actor:raise ValueError("Session changed.")
+            room,pilot=campus.join(actor,hello["code"],avatar["equipped"]["suit"],hello["consent"])
+            observe()
+            await asyncio.wait_for(ws.send_json({"type":"welcome","width":WIDTH,"height":HEIGHT,"walls":WALLS,"pads":PADS,**{k:v for k,v in campus.view(room,pilot).items() if k!="type"}}),2)
+            async def receive():
+                # Per-connection burst ceiling; malformed floods close rather than
+                # repeatedly allocating server responses. No client clock trust.
+                count=0;window=time.monotonic()
+                async for msg in ws:
+                    if msg.type!=WSMsgType.TEXT:break
+                    now=time.monotonic()
+                    if now-window>=1:window=now;count=0
+                    count+=1
+                    if count>35:break
+                    try:data=msg.json()
+                    except ValueError:break
+                    if not isinstance(data,dict) or set(data)!={"seq","mask"}:break
+                    campus.input(pilot,data["seq"],data["mask"])
+            async def send():
+                while room.pilots.get(actor) is pilot and not ws.closed:
+                    await asyncio.wait_for(ws.send_json(campus.view(room,pilot)),2)
+                    await asyncio.sleep(.1)
+            async def recheck():
+                while True:
+                    await asyncio.sleep(10)
+                    if await asyncio.to_thread(store.terminal_actor,token)!=actor or not await asyncio.wait_for(check_member(actor),5):return
+                    observe()
+            tasks=[asyncio.create_task(fn()) for fn in (receive,send,recheck)]
+            await asyncio.wait(tasks,return_when=asyncio.FIRST_COMPLETED)
+        except (ValueError,TypeError,asyncio.TimeoutError,ConnectionError):pass
+        finally:
+            for task in tasks:task.cancel()
+            if tasks:await asyncio.gather(*tasks,return_exceptions=True)
+            if actor is not None and pilot is not None:campus.leave(actor,pilot)
+            campus.sockets.discard(ws);observe()
+            if ws.prepared and not ws.closed:await ws.close(code=1000)
+        return ws
+    app.router.add_get("/campus",socket)
+    observe()
+    return campus

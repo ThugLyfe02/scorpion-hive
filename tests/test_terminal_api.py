@@ -226,3 +226,21 @@ class TerminalTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.request("avatar-equip",body,a)).status,200)
         self.assertEqual((await self.request("avatar-equip",body,a)).status,400)
         self.assertEqual((await (await self.request("avatar",{},b)).json())["equipped"]["suit"],"phantom")
+
+    async def test_campus_socket_identity_movement_and_disconnect(self):
+        a=await self.pair("a");b=await self.pair("b")
+        async with self.client.ws_connect("/campus") as x:
+            await x.send_json({"token":a,"code":None,"consent":True})
+            first=await x.receive_json(timeout=5);self.assertEqual(first["type"],"welcome")
+            async with self.client.ws_connect("/campus") as y:
+                await y.send_json({"token":b,"code":first["code"],"consent":True})
+                second=await y.receive_json(timeout=5);self.assertEqual(second["you"],1)
+                await x.send_json({"seq":0,"mask":8})
+                moved=False
+                for _ in range(12):
+                    snap=await x.receive_json(timeout=2)
+                    if len(snap["players"])==2 and snap["players"][0]["x"]>140:
+                        moved=True;break
+                self.assertTrue(moved)
+                self.assertNotIn("actor",str(snap))
+                self.assertEqual((await self.request("logout",{},a)).status,200)

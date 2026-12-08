@@ -7,6 +7,7 @@ import asyncio
 import hashlib
 import time
 from .live_world import LiveWorld
+from .campus import install_campus
 from pathlib import Path
 from aiohttp import web
 
@@ -14,6 +15,7 @@ def app_for(store,static_root,check_member):
     app=web.Application(client_max_size=4096)
     gate=asyncio.Semaphore(8)
     live=LiveWorld()
+    campus=install_campus(app,store,check_member)
     def observe_live():
         store._live_world_observation=(time.monotonic(),live.status())
     observe_live()
@@ -75,6 +77,7 @@ def app_for(store,static_root,check_member):
                 return await error("Shared world rate limit; retry shortly.",429)
             if not await check_member(actor):
                 live.leave(actor)
+                campus.leave(actor)
                 observe_live()
                 await asyncio.to_thread(store.revoke_terminal,actor)
                 return await error("Scorpion guild membership required.",403)
@@ -254,6 +257,7 @@ def app_for(store,static_root,check_member):
                     result=await asyncio.to_thread(store.avatar_equip,actor,body.get("revision"),body.get("suit"),body.get("armor"),body.get("aura"))
                 elif action=="logout":
                     live.leave(actor)
+                    campus.leave(actor)
 
                     await asyncio.to_thread(store.revoke_terminal,actor)
                     result={"revoked":True}
