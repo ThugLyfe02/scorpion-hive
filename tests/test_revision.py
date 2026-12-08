@@ -15,9 +15,13 @@ class RevisionTest(unittest.TestCase):
         self.assertEqual(r["candidates"],27)
         self.assertFalse(set(str(x) for _,x,_ in CASES)&set(str(x) for _,x,_ in HOLDOUT))
         self.assertEqual(r["candidate"]["critical"],0)
-        self.assertEqual(r["candidate"]["correct"],len(HOLDOUT))
-        self.assertEqual(r["original_grid_regressions"],0)
-        self.assertTrue(r["eligible_for_review"]);self.assertFalse(r["promotion"])
+        # Frozen counterexample: development ties select an overconservative overlay.
+        # Preserve the holdout and test the gate, not a fabricated perfect score.
+        self.assertEqual(r["candidate"]["correct"],13)
+        self.assertGreater(r["candidate"]["correct"],r["baseline"]["correct"])
+        self.assertGreater(r["original_grid_regressions"],0)
+        self.assertGreater(r["holdout_regressions"],0)
+        self.assertFalse(r["eligible_for_review"]);self.assertFalse(r["promotion"])
         self.assertEqual(run_isolated("revision")["candidate"],r["candidate"])
     def test_revision_lifecycle_and_dependency(self):
         with tempfile.TemporaryDirectory() as d:
@@ -28,10 +32,10 @@ class RevisionTest(unittest.TestCase):
             with self.assertRaises(ValueError):l.revise(1,"p-v2","p-v1")
             l.review(2,"p-v1",parent["digest"],"reject","Unsupported proceed decisions.")
             r=l.revise(1,"p-v2","p-v1")
-            self.assertTrue(r["eligible"])
+            self.assertFalse(r["eligible"])
             self.assertFalse(l.inspect(1,"p-v2")["eligible"])
             l.review(2,"p-v2",r["digest"],"accept-evidence","Authored holdout only, no market validity.")
-            self.assertTrue(l.inspect(1,"p-v2")["eligible"])
+            self.assertFalse(l.inspect(1,"p-v2")["eligible"])
             self.assertFalse(l.inspect(1,"p-v2")["promotion"])
             with self.assertRaises(ValueError):l.revise(1,"p-v3","p-v1")
             self.assertEqual(l.invalidate(2,"grid-v1","Assumption withdrawn."),3)

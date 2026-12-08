@@ -39,7 +39,13 @@ class ResearchAdmission:
             try:loop.call_soon_threadsafe(self._release)
             except RuntimeError:pass # loop already closed; runtime is exiting
         future.add_done_callback(done)
-        return asyncio.shield(asyncio.wrap_future(future,loop=loop))
+        wrapped=asyncio.wrap_future(future,loop=loop)
+        # Retrieve an exception even if the Discord handler was cancelled.
+        # Awaiters still receive the same result/exception when connected.
+        def observe(f):
+            if not f.cancelled():f.exception()
+        wrapped.add_done_callback(observe)
+        return asyncio.shield(wrapped)
 
     def _release(self):
         self._completed+=1
