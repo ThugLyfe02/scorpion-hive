@@ -47,7 +47,7 @@ def app_for(store,static_root,check_member):
                 if not isinstance(body,dict):return await error("Invalid request.",400)
             except (ValueError,web.HTTPException):return await error("Invalid request.",400)
             action=request.match_info["action"]
-            if action not in {"pair","passport","mission","answer","rooms","join","room","vote","atlas","events","progress","transfer","transfer-answer","lessons","lesson","lesson-answer","expedition-hub","expedition-create","expedition-join","expedition-start","expedition-status","expedition-reveal","expedition-vote","expedition-leave","vault-hub","vault-open","vault-inspect","vault-answer","constellation","multiverse-hub","multiverse-start","multiverse-status","multiverse-choice","multiverse-compare","multiverse-abandon","oracle-hub","oracle-open","oracle-answer","world-city","world-support","world-tribunal","world-hearing","world-hearing-choice","world-events","world-event-open","world-event-answer","world-event-visibility","world-event-results","world-archive","world-challenge","world-challenge-answer","world-discovery","world-dispatch","world-dispatch-answer","logout"}:
+            if action not in {"pair","passport","mission","answer","rooms","join","room","vote","atlas","events","progress","transfer","transfer-answer","lessons","lesson","lesson-answer","expedition-hub","expedition-create","expedition-join","expedition-start","expedition-status","expedition-reveal","expedition-vote","expedition-leave","vault-hub","vault-open","vault-inspect","vault-answer","constellation","multiverse-hub","multiverse-start","multiverse-status","multiverse-choice","multiverse-compare","multiverse-abandon","oracle-hub","oracle-open","oracle-answer","world-city","world-support","world-tribunal","world-hearing","world-hearing-choice","world-events","world-event-open","world-event-answer","world-event-visibility","world-event-results","world-archive","world-challenge","world-challenge-answer","world-discovery","world-dispatch","world-dispatch-answer","odyssey-hub","odyssey-claim","odyssey-open","odyssey-answer","relay-hub","relay-create","relay-join","relay-status","relay-reveal","relay-answer","relay-close","logout"}:
                 return await error("Unknown member action.",404)
             if action=="pair":
                 try:
@@ -175,6 +175,26 @@ def app_for(store,static_root,check_member):
                     result=await asyncio.to_thread(store.city_dispatch,actor,body.get("district"))
                 elif action=="world-dispatch-answer":
                     result=await asyncio.to_thread(store.city_dispatch_answer,actor,body.get("district"),body.get("choice"))
+                elif action=="odyssey-hub":
+                    result=await asyncio.to_thread(store.odyssey,actor)
+                elif action=="odyssey-claim":
+                    result=await asyncio.to_thread(store.odyssey_claim,actor,body.get("chapter"))
+                elif action=="odyssey-open":
+                    result=await asyncio.to_thread(store.odyssey_open,actor,body.get("kind"))
+                elif action=="odyssey-answer":
+                    result=await asyncio.to_thread(store.odyssey_answer,actor,body.get("kind"),body.get("answer"))
+                elif action=="relay-hub":
+                    result=await asyncio.to_thread(store.relay_hub,actor)
+                elif action=="relay-create":
+                    result=await asyncio.to_thread(store.relay_create,actor)
+                elif action in ("relay-join","relay-status","relay-reveal","relay-answer","relay-close"):
+                    fn={"relay-join":store.relay_join,"relay-status":store.relay_status,"relay-reveal":store.relay_reveal,
+                        "relay-answer":store.relay_answer,"relay-close":store.relay_close}[action]
+                    args=[actor,body.get("code")]
+                    if action in ("relay-reveal","relay-answer"):args.append(body.get("stage"))
+                    if action=="relay-answer":args.append(body.get("answer"))
+                    if action=="relay-close" and body.get("confirm") is not True:raise ValueError("Explicit confirmation required.")
+                    result=await asyncio.to_thread(fn,*args)
                 elif action=="logout":
                     await asyncio.to_thread(store.revoke_terminal,actor)
                     result={"revoked":True}

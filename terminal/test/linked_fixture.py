@@ -21,6 +21,9 @@ async def main():
         draft=s.archive_submit("b","The creator test","What is the probability of heads on a fair coin?",("0%","50%","100%"),1,"A fair coin has two equally likely outcomes.",True)
         for reviewer in ("founder-1","founder-2"):
             s.archive_review(reviewer,draft["id"],draft["digest"],"approve",{"founder-1","founder-2"})
+        # Seed the second graduate only; browser one earns all six checkpoints
+        # and evaluates its own generated locks through real member API calls.
+        with s.tx() as db:db.execute("INSERT INTO odyssey_seals VALUES(?,?,?)",("b","odyssey-v1",1))
         async def member(actor):return actor in ("a","b")
         runner=await start_terminal(s,Path("terminal/dist"),member,"127.0.0.1",0)
         try:

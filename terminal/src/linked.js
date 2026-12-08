@@ -1,3 +1,4 @@
+import {odysseyExperiences} from "./odyssey.js";
 import {worldExperiences} from "./world.js";
 import {cinemaExperience} from "./cinema.js";
 // All identity, answers and scores in linked mode are server-owned.
@@ -48,6 +49,8 @@ export function initLinked(){
   content.append(make("h3","Civilization record"));
   content.append(make("p","Tribunal hearings: "+(p.tribunal_completed||0)+" · Olympiads: "+(p.olympiad_completed||0)));
   for(const seal of p.city_contributions||[])content.append(make("span",seal,"expedition-seal"));
+  if(p.odyssey_seal)content.append(make("span","Archive Voyager","expedition-seal"));
+  if(p.relay_seal)content.append(make("span","Relay Architect","expedition-seal"));
   content.append(make("h3","Intelligence DNA"));
   for(const [topic,r] of Object.entries(data.dna))content.append(make("p",topic+" · Foundations "+r.initial_correct+"/"+r.initial_attempted+" · Transfer "+r.transfer_correct+"/"+r.transfer_attempted));
   if(!Object.keys(data.dna).length)content.append(make("p","No topic-level assessment evidence yet."));
@@ -353,7 +356,9 @@ export function initLinked(){
  }
  const world=worldExperiences({api,content,heading,make,action,stopLive});
  const cinema=cinemaExperience({content,heading,make,action,stopLive,enterCity:world.civilization});
- const handlers={passport,mission,rooms,atlas,events,transfer,lab,progress,expeditions,vault,constellation,multiverse,oracle,civilization:world.civilization,cinema};
+ const odyssey=odysseyExperiences({api,content,heading,make,action,run,stopLive,
+  destinations:{missions:mission,vault,multiverse,oracle,tribunal:world.tribunal,expedition:expeditions}});
+ const handlers={passport,mission,rooms,atlas,events,transfer,lab,progress,expeditions,vault,constellation,multiverse,oracle,civilization:world.civilization,cinema,odyssey:odyssey.campaign};
  // One opt-in room, no background-tab or hidden-panel polling; every request is
  // authenticated by the existing membership check. Busy user actions take priority.
  setInterval(()=>{

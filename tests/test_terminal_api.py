@@ -146,3 +146,20 @@ class TerminalTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(node["support"],1);self.assertFalse(node["contributed"])
         for forbidden in ("world-event-publish","world-creator-review","world-duel"):
             self.assertEqual((await self.request(forbidden,{},a)).status,404)
+
+    async def test_odyssey_and_relay_member_authority(self):
+        a=await self.pair("a");b=await self.pair("b")
+        self.assertEqual((await self.request("odyssey-claim",{"chapter":"first-contact"},a)).status,400)
+        self.s.submit("a","risk-001-v1",1)
+        r=await self.request("odyssey-claim",{"chapter":"first-contact","actor":"b"},a)
+        self.assertEqual((await r.json())["claimed"],1)
+        r=await self.request("odyssey-hub",{},b);self.assertEqual((await r.json())["claimed"],0)
+        self.assertEqual((await self.request("odyssey-open",{"kind":"bayes"},a)).status,400)
+        with self.s.tx() as db:
+            for actor in ("a","b"):db.execute("INSERT INTO odyssey_seals VALUES(?,?,?)",(actor,"odyssey-v1",1))
+        r=await self.request("relay-create",{},a);self.assertEqual(r.status,200);code=(await r.json())["code"]
+        self.assertEqual((await self.request("relay-status",{"code":code},b)).status,400)
+        r=await self.request("relay-join",{"code":code},b);self.assertEqual(r.status,200)
+        self.assertEqual((await self.request("relay-answer",{"code":code,"stage":0,"answer":"1/2"},b)).status,400)
+        self.assertEqual((await self.request("relay-close",{"code":code},a)).status,400)
+        self.assertEqual((await self.request("relay-close",{"code":code,"confirm":True},a)).status,200)

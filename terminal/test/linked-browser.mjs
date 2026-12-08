@@ -196,6 +196,53 @@ try{
  await p1.getByRole("button",{name:"Enter Civilization",exact:true}).click();
  await p1.getByRole("heading",{name:"CIVILIZATION",exact:true}).waitFor();
  assert.equal(await p1.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ await p1.getByRole("button",{name:"ODYSSEY Campaign",exact:true}).click();
+ for(const [n,id] of ["first-contact","echo","paradox","oracle","tribunal","crew"].entries()){
+  await p1.getByRole("button",{name:"Recover "+id,exact:true}).click();
+  await p1.getByText((n+1)+"/6 checkpoints recovered",{exact:true}).waitFor();
+ }
+ await p1.getByRole("button",{name:"Open Reasoning Lab",exact:true}).click();
+ for(const [n,id] of ["bayes","cycles","recovery","dependency","consensus","capacity"].entries()){
+  await p1.getByRole("button",{name:"Open lock "+id,exact:true}).click();
+  await p1.getByLabel("Numeric answer",{exact:true}).fill(["bayes","recovery"].includes(id)?"1/2":"3");
+  await p1.getByRole("button",{name:"Lock numeric answer",exact:true}).click();
+  await p1.getByText(/Submitted:.*Solution:/).waitFor();
+  await p1.getByRole("button",{name:"Reasoning Lab",exact:true}).click();
+  await p1.getByText((n+1)+"/6 locks evaluated",{exact:true}).waitFor();
+ }
+ await p1.getByText("Archive Voyager",{exact:true}).waitFor();
+ await p1.screenshot({path:"browser-evidence/odyssey-lab.png",fullPage:true});
+ await p1.getByRole("button",{name:"Enter Signal Relay",exact:true}).click();
+ await p1.getByRole("button",{name:"Create signal relay",exact:true}).click();
+ await p1.getByText(/Crew code:/).waitFor();
+ await p2.getByRole("button",{name:"ODYSSEY Campaign",exact:true}).click();
+ await p2.getByRole("button",{name:"Enter Signal Relay",exact:true}).click();
+ await p2.getByRole("button",{name:/Join relay /}).click();
+ await p2.getByRole("button",{name:"Share fragment",exact:true}).waitFor();
+ await p1.getByRole("button",{name:"Refresh relay",exact:true}).click();
+ await p1.getByRole("button",{name:"Share fragment",exact:true}).waitFor();
+ assert.notEqual(await p1.locator(".expedition-secret").textContent(),await p2.locator(".expedition-secret").textContent());
+ for(let stage=0;stage<3;stage++){
+  for(const p of pages){
+   await p.getByRole("button",{name:"Share fragment",exact:true}).click();
+   await p.locator(".relay-fragment").first().waitFor();
+  }
+  await p1.getByRole("button",{name:"Refresh relay",exact:true}).click();
+  await p1.getByLabel("Numeric answer",{exact:true}).waitFor();
+  await p1.getByLabel("Numeric answer",{exact:true}).fill(stage===0?"1/2":"3");
+  await p1.getByRole("button",{name:"Lock numeric answer",exact:true}).click();
+  await p1.getByText("1/2 answers locked",{exact:true}).waitFor();
+  await p2.getByLabel("Numeric answer",{exact:true}).fill(stage===0?"1/2":"3");
+  await p2.getByRole("button",{name:"Lock numeric answer",exact:true}).click();
+  if(stage<2)await p2.getByText("ROUND "+(stage+2)+"/3",{exact:true}).waitFor();
+  else await p2.getByRole("heading",{name:"Signal restored",exact:true}).waitFor();
+  await p1.getByRole("button",{name:"Refresh relay",exact:true}).click();
+  if(stage<2)await p1.getByText("ROUND "+(stage+2)+"/3",{exact:true}).waitFor();
+ }
+ await p1.getByText("Relay Architect",{exact:true}).waitFor();
+ await p1.screenshot({path:"browser-evidence/signal-relay.png",fullPage:true});
+ await p1.getByRole("button",{name:"Passport & DNA",exact:true}).click();
+ await p1.getByText("Relay Architect",{exact:true}).waitFor();
  await p1.getByRole("button",{name:"Disconnect"}).click();
  await p1.getByRole("button",{name:"Connect member session"}).waitFor();
  await p1.getByLabel("Private pairing code from /terminal-link").fill(a);
