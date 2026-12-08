@@ -82,14 +82,14 @@ test("physical traversal reaches all sectors using held inputs, no teleport or i
   assert.equal(g.collected.size,g.map.cores.length);
   if(g.boss){
    go({x:g.boss.x-3*TILE,y:g.boss.y});
-   // The striker is in range, outside contact distance. Dash away from
-   // predictable radial bursts when the boss telegraphs a release.
+   // Keep the striker in range, outside contact distance. Dash when a
+   // projectile is approaching, not merely when a distant burst releases.
    for(let k=0;k<1000&&g.boss.hp&&g.status==="playing";k++){
     const b=g.boss,p=g.player;
-    const angle=Math.atan2(p.y-b.y,p.x-b.x),desired=135,radial=Math.hypot(p.x-b.x,p.y-b.y);
+    const angle=Math.atan2(p.y-b.y,p.x-b.x),desired=160,radial=Math.hypot(p.x-b.x,p.y-b.y);
     const dx=Math.cos(angle+Math.PI/2)*.6+Math.cos(angle)*(radial<desired?.4:-.4);
     const dy=Math.sin(angle+Math.PI/2)*.6+Math.sin(angle)*(radial<desired?.4:-.4);
-    step(g,{right:dx>.2,left:dx<-.2,down:dy>.2,up:dy<-.2,attack:true,dash:b.telegraph===1});
+    step(g,{right:dx>.2,left:dx<-.2,down:dy>.2,up:dy<-.2,attack:true,dash:g.bolts.some(q=>Math.hypot(q.x-p.x,q.y-p.y)<40)});
    }
    assert.equal(g.boss.hp,0);assert.equal(g.status,"playing");
   }
