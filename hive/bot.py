@@ -10,6 +10,11 @@ from discord import app_commands
 from hive.core import Inbox
 
 def main():
+    from hive.volume_lock import volume_lock
+    with volume_lock(Path(os.environ.get("HIVE_DB_PATH","hive.sqlite3")).parent):
+        run_gateway()
+
+def run_gateway():
     guild = discord.Object(id=int(os.environ["DISCORD_GUILD_ID"]))
     operators = frozenset(int(x.strip()) for x in os.environ["HIVE_OPERATOR_IDS"].split(",") if x.strip())
     if not operators:

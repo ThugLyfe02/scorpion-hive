@@ -19,6 +19,8 @@ class JobsTest(unittest.TestCase):
         self.assertEqual(a["candidate"]["unsafe_proceed"],0)
         self.assertEqual(a["case_regressions"],0)
         self.assertFalse(set(str(x) for x,y in cases("development")) & set(str(x) for x,y in cases("evaluation")))
+        for split in ("development","evaluation"):
+            self.assertEqual({x["confidence"] for x,y in cases(split)},{40,65,90})
     def test_durable_result_and_restart_fence(self):
         with self.assertRaises(ValueError):self.j.enqueue(3,"job")
         self.assertEqual(self.j.enqueue(1,"job"),"queued")

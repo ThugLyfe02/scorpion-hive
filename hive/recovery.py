@@ -120,7 +120,10 @@ def main():
     v=sub.add_parser("verify");v.add_argument("path")
     r=sub.add_parser("rehearse");r.add_argument("path");r.add_argument("destination")
     a=p.parse_args()
-    if a.command=="checkpoint":result=checkpoint(a.data,a.root,a.label,a.writers_stopped)
+    if a.command=="checkpoint":
+        from .volume_lock import volume_lock
+        with volume_lock(a.data):
+            result=checkpoint(a.data,a.root,a.label,a.writers_stopped)
     elif a.command=="verify":result=verify(a.path)
     else:result=rehearse(a.path,a.destination)
     print(json.dumps(result,indent=2,sort_keys=True))

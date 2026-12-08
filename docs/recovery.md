@@ -32,3 +32,6 @@ On failure stop the candidate. Do not blindly start old code against a migrated
 database; compare schema compatibility and rehearse any restoration offline.
 Do not use docker compose down -v. Restart policy handles process exits, not
 data corruption or host shutdown. Real Mac recovery rehearsal still required.
+
+## V7 cooperative fencing
+New gateways hold an exclusive kernel file lock on the data directory for their lifetime. Checkpoint CLI acquires the same lock before copying. The original pre-V7 runtime does not participate: stop it manually before the first upgrade. All writers must share the same filesystem; do not delete the lock file or use separate data volumes with the same bot token. This lock does not fence external tools or distributed storage.

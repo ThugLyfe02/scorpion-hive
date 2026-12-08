@@ -4,7 +4,6 @@ This is educational decision-policy research, not a model training run or
 trading strategy. No dynamic code, untrusted executable, provider or broker.
 """
 import itertools
-import math
 from .community.qualification import canonical_digest
 
 # Hidden-to-policy outcomes are computed by the fixture generator, not supplied
@@ -15,7 +14,7 @@ def cases(split):
     for i,(spread,depth,age,source,confidence) in enumerate(itertools.product(
             (1,2,4,8),(10,25,50,100),(0,1,3),(0,1),(40,65,90))):
         # Distinct deterministic strata; no claims about market distributions.
-        if (i%3==0)!=(split=="evaluation"):continue
+        if ((i+i//3+i//18)%3==0)!=(split=="evaluation"):continue
         # 0: proceed with analysis; 1: verify; 2: abstain.
         answer=2 if spread>=4 or depth<=25 else 1 if age>=3 or not source else 0
         rows.append(({"spread":spread,"depth":depth,"age":age,"source":source,"confidence":confidence},answer))
