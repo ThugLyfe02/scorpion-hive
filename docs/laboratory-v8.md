@@ -1,0 +1,23 @@
+# DARWIN / ANTIBODY / ATLAS V8
+
+Use /hive-lab assumption to register an explicit versioned assertion; then
+queue and run an existing arena job. /hive-lab candidate replays that exact
+job and runs the separate perturbation suite before persisting the immutable
+candidate evidence. It requires explicit assumption dependencies. Each
+failure produces a durable case-specific improvement plan. Independent
+review requires another founder, the exact digest, verdict and written
+dissent. Accepting evidence cannot override failed stress qualification.
+
+The DAG only accepts dependencies on existing active nodes. Invalidating a
+node atomically invalidates every transitive descendant, including candidates;
+unrelated nodes are unaffected. No reactivation or overwriting; create a new
+version. The bounded registry retains evidence after job history expires.
+Founders can inspect the node, failure plan and summary through grouped
+commands. No arbitrary agent mutation, autonomous candidate promotion, live
+financial inference or automatic GitHub writes.
+
+The records are founder assertions and synthetic research, not facts about
+markets. No member profiles or private feedback are copied. This is the
+first version of failure-linked improvement plans, not an autonomous agent
+training system. A separate trusted evaluation corpus and independently
+reviewed new candidate families are required to establish generalization.

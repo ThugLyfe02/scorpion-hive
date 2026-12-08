@@ -121,6 +121,10 @@ def run_gateway():
             research_jobs=ResearchJobs(community,operators)
             research_pool=ThreadPoolExecutor(max_workers=1,thread_name_prefix="hive-research")
             register_jobs(tree,guild,operators,research_jobs,research_pool)
+            if len(operators)>=2:
+                from hive.laboratory import Laboratory
+                from hive.laboratory_ui import register_lab
+                register_lab(tree,guild,operators,Laboratory(community,operators),research_pool)
         launch_channel = os.environ.get("HIVE_LAUNCH_CHANNEL_ID","").strip()
         if launch_channel:
             from hive.community.launch import terminal_url
