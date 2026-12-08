@@ -244,3 +244,13 @@ class TerminalTests(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(moved)
                 self.assertNotIn("actor",str(snap))
                 self.assertEqual((await self.request("logout",{},a)).status,200)
+
+    async def test_campus_paused_refuses_socket_and_member_cannot_reopen(self):
+        a=await self.pair("a")
+        self.s.campus_control("1",{"1","2"},"pause",0)
+        self.assertEqual((await self.request("campus-control",{"action":"approve"},a)).status,404)
+        async with self.client.ws_connect("/campus") as ws:
+            await ws.send_json({"token":a,"code":None,"consent":True})
+            msg=await ws.receive(timeout=5)
+            from aiohttp import WSMsgType
+            self.assertIn(msg.type,(WSMsgType.CLOSE,WSMsgType.CLOSED,WSMsgType.CLOSING))

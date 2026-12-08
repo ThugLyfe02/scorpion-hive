@@ -137,6 +137,7 @@ def install_campus(app,store,check_member):
             token=hello["token"]
             actor=await asyncio.to_thread(store.terminal_actor,token)
             if not await asyncio.wait_for(check_member(actor),5):raise ValueError("Membership required.")
+            if not await asyncio.to_thread(store.campus_enabled):raise ValueError("Campus admission suspended.")
             avatar=await asyncio.to_thread(store.avatar,actor)
             # Revalidate after the external membership check.
             if await asyncio.to_thread(store.terminal_actor,token)!=actor:raise ValueError("Session changed.")
@@ -164,6 +165,7 @@ def install_campus(app,store,check_member):
             async def recheck():
                 while True:
                     await asyncio.sleep(10)
+                    if not await asyncio.to_thread(store.campus_enabled):return
                     if await asyncio.to_thread(store.terminal_actor,token)!=actor or not await asyncio.wait_for(check_member(actor),5):return
                     observe()
             tasks=[asyncio.create_task(fn()) for fn in (receive,send,recheck)]

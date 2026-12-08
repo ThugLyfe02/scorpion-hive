@@ -29,3 +29,19 @@ class AvatarTest(unittest.TestCase):
             s.foundry_withdraw("a",r["id"])
             self.assertEqual(s.avatar("a")["equipped"]["suit"],"phantom")
             self.assertEqual(s.avatar("a")["saved"]["suit"],"foundry")
+
+    def test_campus_policy_dual_control_and_restart(self):
+        with tempfile.TemporaryDirectory() as d:
+            now=[1000];path=Path(d)/"db";s=Research(path,lambda:now[0]);ops={"1","2"}
+            self.assertTrue(s.campus_enabled())
+            with self.assertRaises(ValueError):s.campus_control("3",ops,"pause",0)
+            self.assertFalse(s.campus_control("1",ops,"pause",0)["enabled"])
+            self.assertFalse(Research(path,lambda:now[0]).campus_enabled())
+            with self.assertRaises(ValueError):s.campus_control("2",ops,"stage",0)
+            self.assertTrue(s.campus_control("1",ops,"stage",1)["pending"])
+            with self.assertRaises(ValueError):s.campus_control("1",ops,"approve",2)
+            now[0]+=901
+            with self.assertRaises(ValueError):s.campus_control("2",ops,"approve",2)
+            self.assertTrue(s.campus_control("1",ops,"stage",2)["pending"])
+            self.assertTrue(s.campus_control("2",ops,"approve",3)["enabled"])
+            self.assertTrue(s.campus_enabled())

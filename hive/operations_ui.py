@@ -27,8 +27,11 @@ def register_operations(tree,guild,operators,ops,terminal_enabled,grok_enabled):
         return (lambda path:github_get(path,token)) if token else None
 
     @tree.command(name="founder-control",description="Founder: private HIVE operational observatory",guild=guild)
-    async def control(i:discord.Interaction,capture:bool=False):
+    async def control(i:discord.Interaction,capture:bool=False,campus_action:str="status",revision:int=None,confirm:bool=False):
         if not await begin(i):return
+        if campus_action!="status" and not confirm:return await send(i,"Use confirm:true and the exact policy revision.")
+        policy=await invoke(i,ops.campus_control,campus_action,revision)
+        if policy is None:return
         r=await invoke(i,ops.status)
         if r is None:return
         a=r["community"]
@@ -57,6 +60,7 @@ def register_operations(tree,guild,operators,ops,terminal_enabled,grok_enabled):
         if o["campus"]:
             x=o["campus"];s=x["sample"]
             e.add_field(name="GENESIS LIVE PRIME",value=f"Sample age: {x['age_seconds']}s · rooms: {s['rooms']} · avatars: {s['players']}\nInput frames accepted: {s['inputs']} · rejected: {s['rejected']}\nCooperative completions: {s['cooperative_completions']} · process-local",inline=False)
+        e.add_field(name="CAMPUS ADMISSION CONTROL",value=f"{'OPEN' if policy['enabled'] else 'SUSPENDED'} · revision {policy['revision']}\nReopening proposal pending: {policy['pending']}\nPause closes existing sessions at their next periodic check; stage then second founder approve within 15 min.",inline=False)
         e.set_footer(text="Descriptive opt-in records, not verified engagement lift. Local practice is excluded.")
         await send(i,embed=e)
 

@@ -129,6 +129,10 @@ class Operations:
             with self._sample_lock:self._samples.append((time.perf_counter()-start)*1000)
             self._lock.release()
 
+    def campus_control(self,actor,action='status',revision=None):
+        self.authorize(actor)
+        return self.store.campus_control(actor,self.operators,action,revision)
+
     def observation(self,actor,capture=False):
         self.authorize(actor)
         if capture:self.observatory.capture(actor)
