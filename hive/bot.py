@@ -21,6 +21,8 @@ def main():
             expected=os.environ.get("HIVE_EXPECTED_APPLICATION_ID","").strip()
             if expected and (self.user is None or str(self.user.id)!=expected):
                 raise RuntimeError("Bot identity does not match the configured application; refusing startup.")
+            if research_jobs is not None:
+                await asyncio.to_thread(research_jobs.interrupt_on_start)
             # discord.ui.View construction requires a running event loop.
             if community is not None and launch_channel:
                 from hive.community.launch import register_launch
@@ -30,7 +32,10 @@ def main():
                 if self.terminal_runner:
                     await self.terminal_runner.cleanup()
                     self.terminal_runner=None
-            finally:await super().close()
+            finally:
+                if research_pool is not None:
+                    await asyncio.to_thread(research_pool.shutdown,wait=True,cancel_futures=True)
+                await super().close()
     client = HiveClient(intents=discord.Intents(guilds=True))
     tree = app_commands.CommandTree(client)
 
@@ -75,6 +80,8 @@ def main():
         await asyncio.to_thread(inbox.pause)
         await interaction.followup.send("Intake paused. Existing proposals retained.", ephemeral=True)
 
+    research_jobs = None
+    research_pool = None
     community = None
     launch_channel = ""
     launch_url = None
@@ -99,6 +106,13 @@ def main():
             from hive.operations import Operations
             from hive.operations_ui import register_operations
             register_operations(tree,guild,operators,Operations(community,operators),terminal_enabled,grok is not None)
+        if os.environ.get("HIVE_RESEARCH_JOBS_ENABLED","false").lower()=="true":
+            from concurrent.futures import ThreadPoolExecutor
+            from hive.research_jobs import ResearchJobs
+            from hive.research_jobs_ui import register_jobs
+            research_jobs=ResearchJobs(community,operators)
+            research_pool=ThreadPoolExecutor(max_workers=1,thread_name_prefix="hive-research")
+            register_jobs(tree,guild,operators,research_jobs,research_pool)
         launch_channel = os.environ.get("HIVE_LAUNCH_CHANNEL_ID","").strip()
         if launch_channel:
             from hive.community.launch import terminal_url

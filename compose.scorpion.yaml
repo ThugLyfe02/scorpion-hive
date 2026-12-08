@@ -12,3 +12,4 @@ services:
       HIVE_TERMINAL_ENABLED: "false"
       HIVE_TERMINAL_PUBLIC_URL: ""
       HIVE_OPERATIONS_ENABLED: "true"
+      HIVE_RESEARCH_JOBS_ENABLED: "true"
