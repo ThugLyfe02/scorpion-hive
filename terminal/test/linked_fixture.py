@@ -11,6 +11,16 @@ async def main():
         s.enroll("a","initiate");s.enroll("b","forge")
         s.create_room("test-room","Qualification exercise",10)
         s.olympiad_publish("test-olympiad","Qualification Olympiad",15)
+        # Two pre-existing contributors; the browser's first member becomes
+        # the third after completing the Tribunal in this fixture.
+        s.enroll("c","argus")
+        for actor in ("b","c"):
+            s.tribunal_open(actor,"echo-v1")
+            for n,choice in enumerate((0,1,2)):s.tribunal_choose(actor,"echo-v1",n,choice)
+            s.city_support(actor,"forum")
+        draft=s.archive_submit("b","The creator test","What is the probability of heads on a fair coin?",("0%","50%","100%"),1,"A fair coin has two equally likely outcomes.",True)
+        for reviewer in ("founder-1","founder-2"):
+            s.archive_review(reviewer,draft["id"],draft["digest"],"approve",{"founder-1","founder-2"})
         async def member(actor):return actor in ("a","b")
         runner=await start_terminal(s,Path("terminal/dist"),member,"127.0.0.1",0)
         try:

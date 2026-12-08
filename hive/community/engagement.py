@@ -15,6 +15,7 @@ def engagement(store):
           ("oracle","SELECT actor,finished FROM oracle_runs WHERE finished IS NOT NULL"),
           ("tribunal","SELECT actor,completed FROM tribunal_runs WHERE completed IS NOT NULL"),
           ("districts","SELECT actor,created FROM city_support"),
+          ("olympiad","SELECT a.actor,e.closes FROM olympiad_answers a JOIN olympiad_events e ON e.code=a.event WHERE e.cancelled=0 GROUP BY a.event,a.actor HAVING COUNT(*)=6"),
           ("dispatches","SELECT actor,occurred FROM city_dispatches"),
           ("creator_play","SELECT a.actor,a.occurred FROM archive_attempts a JOIN archive_drafts d ON d.id=a.draft WHERE d.state='published' AND d.actor<>a.actor"),
         )

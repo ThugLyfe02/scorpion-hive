@@ -40,3 +40,5 @@ commands remain under /expedition world; existing top-level budget stays 100.
 No Mac runtime upgrade or public Activity verification performed.
 
 Constructed districts unlock four additional playable transmissions. They use canonical, one-attempt server scoring and no repeat XP. Founders can retire a published creator challenge with a recorded reason. /expedition world metrics reports existing-record rolling completion evidence, with feature-level breakdown withheld below five enrolled members. This is a descriptive baseline for later matched evaluation, not proof of improved engagement. The world subgroup now has 25 commands and the expedition parent 24; further additions must consolidate navigation. 
+
+The public panel includes two new world entry points and keeps all older persistent component IDs. Publish a replacement explicitly after controlled upgrade. The browser integration fixture uses three synthetic profiles to demonstrate a district unlock and its new playable dispatch; it also prepares a two-founder-reviewed creator challenge and verifies its gameplay and discovery count. These are real application/database tests, not live members.

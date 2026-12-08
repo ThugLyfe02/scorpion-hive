@@ -46,6 +46,23 @@ class LaunchPanel(discord.ui.View):
                     await cmd.callback(i)
                 b.callback=explore
                 self.add_item(b)
+        expedition_group=tree.get_command("expedition",guild=guild)
+        world=expedition_group.get_command("world") if isinstance(expedition_group,app_commands.Group) else None
+        self.has_world=isinstance(world,app_commands.Group)
+        if self.has_world:
+            for label,name in (("Civilization","city"),("Genesis Olympiad","olympiad")):
+                b=discord.ui.Button(label=label,custom_id="hive:launch:v3:world:"+name,style=discord.ButtonStyle.secondary,row=1)
+                async def enter_world(i,name=name):
+                    if not self.authorized(i):
+                        await i.response.send_message("This panel is not available here.",ephemeral=True);return
+                    group=tree.get_command("expedition",guild=guild)
+                    world=group.get_command("world") if isinstance(group,app_commands.Group) else None
+                    cmd=world.get_command(name) if isinstance(world,app_commands.Group) else None
+                    if cmd is None:
+                        await i.response.send_message("Experience unavailable.",ephemeral=True);return
+                    await cmd.callback(i)
+                b.callback=enter_world
+                self.add_item(b)
         if url:self.add_item(discord.ui.Button(label="Open Intelligence Terminal",url=terminal_url(url),row=2 if self.has_expeditions else 1))
     def authorized(self,i):
         return i.guild_id==self.guild_id and i.channel_id==self.channel_id and not i.user.bot
@@ -54,14 +71,15 @@ class LaunchPanel(discord.ui.View):
         await i.response.send_message("This panel is not available here.",ephemeral=True)
         return False
 
-def panel_embed(url=None,expeditions=False):
+def panel_embed(url=None,expeditions=False,world=False):
     e=discord.Embed(title="SCORPION // ENTER NEXUS",color=0xD4AF37,
         description="Think beyond the obvious. Explore fictional market scenarios, build your research passport, and contribute evidence-backed discoveries.")
     e.add_field(name="01 — Discover",value="Enter NEXUS and choose your division. Your profile is optional and private by default.",inline=False)
     e.add_field(name="02 — Challenge",value="Complete a mission or explore Black Swan. Join an announced War Room to collaborate.",inline=False)
     e.add_field(name="03 — Evolve",value="Your official record follows you across the bot and linked Terminal when enabled.",inline=False)
     if expeditions:
-        e.add_field(name="04 — CLASSIFIED ARCHIVE",value="Assemble a crew for three multi-chapter mysteries, uncover solo Vault dossiers, and unlock the Constellation together. Explore Multiverse timelines and Oracle Trials from the archive. Ten collectible completion seals across the experiences. No external AI subscription required.",inline=False)
+        e.add_field(name="04 — CLASSIFIED ARCHIVE",value="Assemble a crew for four multi-chapter mysteries, uncover solo Vault dossiers, and unlock the Constellation together. Explore Multiverse timelines and Oracle Trials from the archive. Eleven collectible completion seals across the experiences. No external AI subscription required.",inline=False)
+    if world:e.add_field(name="05 — THE LIVING ARCHIVE",value="Build Civilization, enter Tribunal hearings, compete in founder-led Olympiads, and play independently reviewed member creations.",inline=False)
     if not url:e.add_field(name="Terminal",value="Web launch is not configured. All bot-native experiences remain available.",inline=False)
     e.set_footer(text="Educational community · no guaranteed returns · no real trading")
     return e
@@ -75,5 +93,5 @@ def register_launch(tree,guild,operators,channel_id,url):
             await i.response.send_message("Not authorized in this channel.",ephemeral=True);return
         if not confirm:
             await i.response.send_message("Run with confirm:true to publish one public panel here.",ephemeral=True);return
-        await i.response.send_message(embed=panel_embed(url,view.has_expeditions),view=view,allowed_mentions=discord.AllowedMentions.none())
+        await i.response.send_message(embed=panel_embed(url,view.has_expeditions,view.has_world),view=view,allowed_mentions=discord.AllowedMentions.none())
     return view

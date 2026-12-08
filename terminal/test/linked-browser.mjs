@@ -163,7 +163,21 @@ try{
  await p1.getByRole("button",{name:"Return to Civilization",exact:true}).click();
  await p1.getByRole("button",{name:"Support forum",exact:true}).click();
  await p1.getByText("Your contribution recorded.",{exact:true}).waitFor();
+ await p1.getByText("1/4 districts constructed",{exact:true}).waitFor();
  await p1.screenshot({path:"browser-evidence/civilization.png",fullPage:true});
+ await p1.getByRole("button",{name:"Recover transmission",exact:true}).click();
+ await p1.getByRole("button",{name:"Record uncertainty and specify what evidence would resolve the dispute",exact:true}).click();
+ await p1.getByText("Supported conclusion",{exact:true}).waitFor();
+ await p1.getByRole("button",{name:"Civilization",exact:true}).last().click();
+ await p1.getByRole("button",{name:"Infinite Archive",exact:true}).click();
+ await p1.getByRole("button",{name:"Play The creator test",exact:true}).click();
+ await p1.getByRole("button",{name:"50%",exact:true}).click();
+ await p1.getByText("Supported answer",{exact:true}).waitFor();
+ await p1.screenshot({path:"browser-evidence/infinite-archive.png",fullPage:true});
+ await p1.getByRole("button",{name:"Infinite Archive",exact:true}).click();
+ await p1.getByRole("button",{name:"Collective discovery",exact:true}).click();
+ await p1.getByText("Distinct external players · 1",{exact:true}).waitFor();
+ await p1.getByRole("button",{name:"Civilization",exact:true}).last().click();
  await p1.getByRole("button",{name:"Genesis Olympiad",exact:true}).click();
  await p1.getByRole("button",{name:"Open test-olympiad",exact:true}).click();
  for(const choice of ["96","Freeze the candidate and evaluate a distinct partition","Reconcile with authoritative state","56.25%","Reserve interactive capacity and bound research jobs","One at most"]){

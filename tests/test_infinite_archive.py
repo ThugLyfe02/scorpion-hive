@@ -28,3 +28,13 @@ class ArchiveTest(unittest.TestCase):
             self.assertEqual(s.collective_discovery("b")["distinct_external_players"],0)
             s.erase("a")
             with s.read_tx() as db:self.assertEqual(db.execute("SELECT COUNT(*) FROM archive_attempts").fetchone()[0],0)
+
+    def test_founder_moderation_retires_published_content(self):
+        with tempfile.TemporaryDirectory() as d:
+            s=Research(Path(d)/"db");s.enroll("a","initiate");s.enroll("b","forge")
+            r=s.archive_submit("a","Test challenge","What is the probability of a fair coin landing heads?",("0%","50%","100%"),1,"A fair coin has two equally likely outcomes.",True)
+            for reviewer in ("1","2"):s.archive_review(reviewer,r["id"],r["digest"],"approve",{"1","2"})
+            with self.assertRaises(ValueError):s.archive_retire("a",r["id"],"Not authorized",{"1","2"})
+            self.assertTrue(s.archive_retire("1",r["id"],"Moderation fixture",{"1","2"}))
+            with self.assertRaises(ValueError):s.archive_play("b",r["id"])
+            self.assertEqual(s.archive_hub("a")["mine"][0]["state"],"withdrawn")

@@ -125,7 +125,10 @@ class Olympiad:
             for r in rows:grouped.setdefault(r["alias"],[]).append(r["choice"])
             scores=[{"alias":alias,"score":sum(x==q.answer for x,q in zip(choices,pack))} for alias,choices in grouped.items() if len(choices)==len(pack)]
             scores.sort(key=lambda x:(-x["score"],x["alias"]))
-            for i,r in enumerate(scores):r["rank"]=1+sum(x["score"]>r["score"] for x in scores)
+            previous=None;rank=0
+            for i,r in enumerate(scores):
+                if r["score"]!=previous:rank=i+1;previous=r["score"]
+                r["rank"]=rank
             return {"title":e["title"],"total":len(pack),"standings":scores[:20],"participants":len(scores),"qualification":"Opt-in anonymous authored competition; not proctored or financial."}
     def _passport(self,db,actor):
         p=super()._passport(db,actor)

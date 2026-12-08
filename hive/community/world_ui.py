@@ -17,7 +17,11 @@ def register_world(group,guild,store,operators=(),grok=None):
     async def call(i,fn,*args,admin=False,actor=True):
         if not await begin(i,admin):return None
         try:return await asyncio.to_thread(fn,*((str(i.user.id),)+args if actor else args))
-        except ValueError as e:await send(i,str(e));return None
+        except ValueError as e:
+            if str(e)=="Initialize your optional profile first.":
+                await send(i,"Choose a division with /nexus before entering the Living Archive.")
+                return None
+            await send(i,str(e));return None
         except Exception:await send(i,"Experience unavailable; refresh before trying again.");return None
     def view(i,buttons):return ActionView(i.user.id,guild.id,buttons)
     def embed(title,description=""):return discord.Embed(title=title,description=description,color=0xD4AF37)
