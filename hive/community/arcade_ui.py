@@ -50,6 +50,16 @@ def register_arcade(group,guild,store):
             e.add_field(name="CORES",value=f"{len(r['collected'])}/2 · blue = you · gold = core · door = exit")
             if r["state"]=="active":
                 items=[(label,lambda j,d=d:move(j,r,d)) for d,label in (("N","↑ North"),("S","↓ South"),("E","→ East"),("W","← West")) if d in r["directions"]]
+        elif r["game"]=="orbit-v1":
+            e.add_field(name="SHIP",value=" ".join("◆" if n==r["lane"] else "·" for n in range(3)),inline=False)
+            for n,w in enumerate(r["forecast"]):
+                e.add_field(name="INCOMING" if n==0 else "NEXT WAVE",value=" ".join("✕" if k in w["hazards"] else "✦" if k==w["fragment"] else "·" for k in range(3)),inline=False)
+            e.add_field(name="RESOURCES",value=f"Shields {r['shield']} · Fragments {r['fragments']}",inline=False)
+            if r["state"]=="active":
+                items=[("Hold",lambda j:move(j,r,"H"))]
+                if r["lane"]>0:items.append(("← Left",lambda j:move(j,r,"L")))
+                if r["lane"]<2:items.append(("Right →",lambda j:move(j,r,"R")))
+                if r["shield"]:items.append(("Shield",lambda j:move(j,r,"S")))
         else:
             e.add_field(name="DECRYPTION LOG",value="\n".join(f"{h['guess']} · {h['exact']} exact · {h['misplaced']} misplaced" for h in r["history"]) or "No guesses yet.",inline=False)
             if r["state"]=="active":
@@ -73,10 +83,10 @@ def register_arcade(group,guild,store):
     async def hub(i:discord.Interaction):
         data=await call(i,store.arcade_hub)
         if data is None:return
-        e=discord.Embed(title="SCORPION // AFTER DARK",description="Three playable systems. Solve, explore, decode. No referrals required.",color=0xD4AF37)
+        e=discord.Embed(title="SCORPION // AFTER DARK",description="Four playable systems. Solve, explore, decode, survive. No referrals required.",color=0xD4AF37)
         items=[]
         for g in data["games"]:
-            e.add_field(name=g["title"],value=g["description"]+f"\nWins: {g['wins']} · best: {g['best'] if g['best'] is not None else '—'}"+("\nSeal: "+g["seal"] if g["seal"] else ""),inline=False)
+            e.add_field(name=g["title"],value=g["description"]+f"\nWins: {g['wins']} · best ({g['best_label']}): {g['best'] if g['best'] is not None else '—'}"+("\nSeal: "+g["seal"] if g["seal"] else ""),inline=False)
             items.append((("Resume " if g["active"] else "Play ")+g["title"],lambda j,k=g["id"]:open_game(j,k)))
             if g["active"]:
                 async def close_active(j,k=g["active"]):
@@ -86,5 +96,5 @@ def register_arcade(group,guild,store):
                         await j.response.send_message(str(exc),ephemeral=True);return
                     await abandon(j,r)
                 items.append(("Close "+g["title"],close_active))
-        if data["master"]:e.add_field(name="GRAND ARCHITECT",value="All three game seals earned.",inline=False)
+        if data["master"]:e.add_field(name="GRAND ARCHITECT",value="All four game seals earned.",inline=False)
         await send(i,e,items)

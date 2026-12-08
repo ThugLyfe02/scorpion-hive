@@ -12,8 +12,9 @@ GAMES={
  "circuit-v1":("NEURAL OVERLOAD","Repair a 3×3 reactor. Press a node to toggle it and its orthogonal neighbors. Turn every node dark."),
  "maze-v1":("PHANTOM RUN","Navigate a 5×5 archive, collect both signal cores and reach the exit within 24 moves."),
  "cipher-v1":("ZERO SIGNAL","Decode a four-digit secret using exact-position and misplaced-digit feedback. Eight attempts."),
+ "orbit-v1":("VOID RUNNER","Survive 12 incoming hazard waves across three lanes. Move one lane, hold position, or spend a shield charge. Collect signal fragments."),
 }
-SEALS={"circuit-v1":"Reactor Architect","maze-v1":"Phantom Runner","cipher-v1":"Cipherbreaker"}
+SEALS={"circuit-v1":"Reactor Architect","maze-v1":"Phantom Runner","cipher-v1":"Cipherbreaker","orbit-v1":"Void Navigator"}
 
 def neighbors(cell,width):
     r,c=divmod(cell,width)
@@ -49,6 +50,16 @@ def initial(game,seed):
             if distance is not None and distance<=20:break
         else:walls=[6,7,8,16,17,18];cores=[4,20]
         return {"walls":walls,"cores":cores,"collected":[],"pos":0,"moves":0,"limit":24,"state":"active"}
+    if game=="orbit-v1":
+        # Construct a reachable safe route first, then populate hazards and
+        # optional fragments. A safe solution exists without spending shields.
+        lane=1;waves=[]
+        for _ in range(12):
+            lane=rng.choice([x for x in range(3) if abs(x-lane)<=1])
+            hazards=sorted(rng.sample([x for x in range(3) if x!=lane],rng.randint(1,2)))
+            fragment=rng.choice([x for x in range(3) if x not in hazards])
+            waves.append({"hazards":hazards,"fragment":fragment})
+        return {"waves":waves,"lane":1,"shield":2,"fragments":0,"moves":0,"limit":12,"state":"active"}
     return {"secret":"".join(rng.sample("0123456789",4)),"history":[],"moves":0,"limit":8,"state":"active"}
 
 def cipher_feedback(secret,guess):
@@ -70,6 +81,18 @@ def transition(game,state,move):
         s["pos"]=r*5+c
         if s["pos"] in s["cores"] and s["pos"] not in s["collected"]:s["collected"].append(s["pos"])
         won=s["pos"]==24 and len(s["collected"])==2
+    elif game=="orbit-v1":
+        if type(move) is not str or move not in ("L","H","R","S"):raise ValueError("Choose left, hold, right or shield.")
+        lane=s["lane"]+({"L":-1,"H":0,"R":1,"S":0}[move])
+        if not 0<=lane<3:raise ValueError("That lane is outside the field.")
+        if move=="S" and not s["shield"]:raise ValueError("No shield charges remain.")
+        wave=s["waves"][s["moves"]]
+        if move=="S":s["shield"]-=1
+        s["lane"]=lane
+        if lane in wave["hazards"] and move!="S":
+            s["moves"]+=1;s["state"]="lost";return s
+        if lane==wave["fragment"]:s["fragments"]+=1
+        won=s["moves"]+1==s["limit"]
     elif game=="cipher-v1":
         if not isinstance(move,str) or len(move)!=4 or any(c not in "0123456789" for c in move) or len(set(move))!=4:
             raise ValueError("Enter four distinct digits, including leading zero if needed.")
@@ -82,7 +105,8 @@ def transition(game,state,move):
     return s
 
 def public_state(game,s):
-    view={k:v for k,v in s.items() if k!="secret"}
+    view={k:v for k,v in s.items() if k not in ("secret","waves")}
+    if game=="orbit-v1":view["forecast"]=s["waves"][s["moves"]:s["moves"]+2] if s["state"]=="active" else []
     if game=="cipher-v1" and s["state"] in ("won","lost"):view["solution"]=s["secret"]
     if game=="circuit-v1":view["cells"]=[bool(s["board"]&(1<<n)) for n in range(9)]
     if game=="maze-v1":
@@ -128,7 +152,7 @@ class Arcade:
                 r=db.execute("SELECT * FROM arcade_records WHERE actor=? AND game=?",(actor,game)).fetchone()
                 active=db.execute("SELECT id FROM arcade_runs WHERE actor=? AND game=? AND state='active'",(actor,game)).fetchone()
                 out.append({"id":game,"title":title,"description":description,"active":active[0] if active else None,
-                    "wins":r["wins"] if r else 0,"best":r["best"] if r else None,"seal":SEALS[game] if r else None})
+                    "wins":r["wins"] if r else 0,"best":r["best"] if r else None,"best_label":"most fragments" if game=="orbit-v1" else "fewest moves","seal":SEALS[game] if r else None})
             return {"games":out,"master":all(x["seal"] for x in out)}
     def arcade_start(self,actor,game):
         if not isinstance(game,str) or game not in GAMES:raise ValueError("Unknown arcade game.")
@@ -153,9 +177,14 @@ class Arcade:
             db.execute("UPDATE arcade_runs SET payload=?,revision=revision+1,state=?,finished=? WHERE id=?",
                 (json.dumps(s,separators=(",",":")),s["state"],self.clock() if s["state"]!="active" else None,run))
             if s["state"]=="won":
-                db.execute("""INSERT INTO arcade_records VALUES(?,?,1,?,?)
-                    ON CONFLICT(actor,game) DO UPDATE SET wins=wins+1,best=MIN(best,excluded.best)""",
-                    (actor,r["game"],s["moves"],self.clock()))
+                if r["game"]=="orbit-v1":
+                    db.execute("""INSERT INTO arcade_records VALUES(?,?,1,?,?)
+                        ON CONFLICT(actor,game) DO UPDATE SET wins=wins+1,best=MAX(best,excluded.best)""",
+                        (actor,r["game"],s["fragments"],self.clock()))
+                else:
+                    db.execute("""INSERT INTO arcade_records VALUES(?,?,1,?,?)
+                        ON CONFLICT(actor,game) DO UPDATE SET wins=wins+1,best=MIN(best,excluded.best)""",
+                        (actor,r["game"],s["moves"],self.clock()))
             return self._arcade_view(self._arcade_row(db,actor,run))
     def arcade_abandon(self,actor,run,revision):
         with self.tx() as db:

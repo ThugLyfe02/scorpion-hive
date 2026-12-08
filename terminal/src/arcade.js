@@ -6,10 +6,10 @@ export function arcadeExperience({api,content,heading,make,action,run,stopLive})
  }
  async function hub(){
   stopLive();const r=await api("arcade-hub");heading("AFTER DARK");
-  content.append(make("p","THE SCORPION ARCADE","eyebrow"),make("p","Three playable systems. New layouts every run, personal records, permanent seals. No referrals required."));
+  content.append(make("p","THE SCORPION ARCADE","eyebrow"),make("p","Four playable systems. New layouts every run, personal records, permanent seals. No referrals required."));
   for(const g of r.games){
    const node=card(g.title,g.description);
-   node.append(make("p","Wins: "+g.wins+" · Best moves: "+(g.best??"—"),"fine"));
+   node.append(make("p","Wins: "+g.wins+" · Best ("+g.best_label+"): "+(g.best??"—"),"fine"));
    if(g.seal)node.append(make("span",g.seal,"expedition-seal"));
    node.append(action((g.active?"Resume ":"Play ")+g.title,async()=>show(await api("arcade-start",{game:g.id}))));
    content.append(node);
@@ -47,6 +47,28 @@ export function arcadeExperience({api,content,heading,make,action,run,stopLive})
      const b=action(label,()=>move(d));b.disabled=!r.directions.includes(d);controls.append(b);
     }
     content.append(controls);
+   }
+  }else if(r.game==="orbit-v1"){
+   content.append(make("p","Shield charges: "+r.shield+" · Signal fragments: "+r.fragments,"verdict"));
+   const field=make("div",undefined,"orbit-field");
+   for(const [i,w] of r.forecast.entries()){
+    const row=make("div",undefined,"orbit-lanes");
+    for(let n=0;n<3;n++){
+     const hazard=w.hazards.includes(n),fragment=w.fragment===n;
+     const cell=make("span",hazard?"✕":fragment?"✦":"·","orbit-cell "+(hazard?"hazard":fragment?"fragment":"safe"));
+     cell.setAttribute("aria-label",(i===0?"Incoming":"Next")+" lane "+(n+1)+": "+(hazard?"Hazard":fragment?"Fragment":"Clear"));row.append(cell);
+    }
+    field.append(make("p",i===0?"INCOMING WAVE":"NEXT WAVE","eyebrow"),row);
+   }
+   const ship=make("div",undefined,"orbit-lanes");
+   for(let n=0;n<3;n++){const c=make("span",r.lane===n?"◆":"·","orbit-cell "+(r.lane===n?"ship":"safe"));c.setAttribute("aria-label","Lane "+(n+1)+(r.lane===n?": Your ship":""));ship.append(c)}
+   field.append(make("p","YOUR SHIP","eyebrow"),ship);content.append(field);
+   if(active){
+    const controls=make("div",undefined,"arcade-directions");
+    for(const [d,label,enabled] of [["L","← Left",r.lane>0],["H","Hold",true],["R","Right →",r.lane<2],["S","Shield",r.shield>0]]){
+     const b=action(label,()=>move(d));b.disabled=!enabled;controls.append(b);
+    }
+    content.append(controls,make("p","Shield holds your lane and spends one charge. Dodge incoming hazards. The next wave is a planning preview.","fine"));
    }
   }else{
    const log=make("div",undefined,"arcade-code-log");

@@ -290,6 +290,12 @@ try{
  await p1.getByRole("button",{name:"Submit guess",exact:true}).click();
  await p1.locator(".arcade-code-row").first().waitFor();
  await p1.screenshot({path:"browser-evidence/arcade-cipher.png",fullPage:true});
+ await p1.getByRole("button",{name:"Arcade hub",exact:true}).click();
+ await p1.getByRole("button",{name:"Play VOID RUNNER",exact:true}).click();
+ await p1.getByText("INCOMING WAVE",{exact:true}).waitFor();
+ await p1.getByRole("button",{name:"Shield",exact:true}).click();
+ await p1.getByText("1/12 moves",{exact:true}).waitFor();
+ await p1.screenshot({path:"browser-evidence/arcade-void.png",fullPage:true});
  await p2.getByRole("button",{name:"AFTER DARK Arcade",exact:true}).click();
  await p2.getByRole("heading",{name:"AFTER DARK",exact:true}).waitFor();
  assert.equal(await p2.getByText("Reactor Architect",{exact:true}).count(),0);

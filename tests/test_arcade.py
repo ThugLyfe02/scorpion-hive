@@ -55,3 +55,23 @@ class ArcadeTest(unittest.TestCase):
             self.assertEqual(s.arcade_status("a",r["id"])["revision"],0)
             self.assertEqual(s.arcade_abandon("a",r["id"],0)["state"],"abandoned")
             self.assertNotEqual(s.arcade_start("a","maze-v1")["id"],r["id"])
+
+    def test_orbit_reachable_safe_route_and_shield(self):
+        for seed in range(128):
+            s=initial("orbit-v1",str(seed))
+            self.assertEqual(s,initial("orbit-v1",str(seed)))
+            # Independently propagate all reachable safe lanes across waves.
+            reachable={1}
+            for wave in s["waves"]:
+                reachable={n for n in range(3) if n not in wave["hazards"] and any(abs(n-p)<=1 for p in reachable)}
+                self.assertTrue(reachable)
+            from hive.community.arcade import public_state
+            view=public_state("orbit-v1",s)
+            self.assertNotIn("waves",view);self.assertEqual(len(view["forecast"]),2)
+        s=initial("orbit-v1","fixture")
+        s["waves"][0]={"hazards":[1],"fragment":0}
+        self.assertEqual(transition("orbit-v1",s,"H")["state"],"lost")
+        p=transition("orbit-v1",s,"S")
+        self.assertEqual(p["state"],"active");self.assertEqual(p["shield"],1)
+        self.assertEqual(p["moves"],1)
+        with self.assertRaises(ValueError):transition("orbit-v1",{**s,"shield":0},"S")
