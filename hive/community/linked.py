@@ -78,7 +78,7 @@ class Linked(Collective):
             db.execute("DELETE FROM terminal_access WHERE actor=?",(actor,))
 
     def dna(self,actor):
-        with self.tx() as db:
+        with self.read_tx() as db:
             self._profile(db,actor)
             rows=db.execute("SELECT mission,points FROM attempts WHERE actor=?",(actor,)).fetchall()
             result={}
@@ -96,7 +96,7 @@ class Linked(Collective):
 
     def atlas(self):
         """Only share-consented findings and active educational descendants, never private links."""
-        with self.tx() as db:
+        with self.read_tx() as db:
             rows=db.execute("""SELECT c.id,c.claim,c.evidence,l.id lesson,l.payload
                 FROM contributions c LEFT JOIN lesson_releases l ON l.contribution=c.id
                     AND l.published IS NOT NULL AND l.retired IS NULL
@@ -115,7 +115,7 @@ class Linked(Collective):
             db.execute("INSERT INTO war_rooms VALUES(?,?,?,?,'open')",(code,title.strip(),self.clock(),self.clock()+minutes*60))
 
     def open_rooms(self):
-        with self.tx() as db:
+        with self.read_tx() as db:
             return [dict(r) for r in db.execute("SELECT code,title,closes FROM war_rooms WHERE state='open' AND closes>? ORDER BY closes LIMIT 10",(self.clock(),))]
 
     @staticmethod
@@ -154,7 +154,7 @@ class Linked(Collective):
             return self._room_view(db,actor,code)
 
     def room_status(self,actor,code):
-        with self.tx() as db:
+        with self.read_tx() as db:
             self._profile(db,actor)
             return self._room_view(db,actor,code)
 
@@ -185,7 +185,7 @@ class Linked(Collective):
             db.execute("INSERT INTO founder_events(code,title,agenda,starts) VALUES(?,?,?,?)",(code,title.strip(),agenda.strip(),starts))
 
     def founder_events(self):
-        with self.tx() as db:
+        with self.read_tx() as db:
             return [dict(r) for r in db.execute("SELECT code,title,agenda,starts FROM founder_events WHERE cancelled=0 AND starts>? ORDER BY starts LIMIT 5",(self.clock(),))]
 
     def founder_cancel(self,code):

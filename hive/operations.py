@@ -60,6 +60,7 @@ class Operations:
         self._lock=threading.Lock()
         self._samples=deque(maxlen=256)
         self._started=time.monotonic()
+        self._sample_lock=threading.Lock()
 
     def authorize(self,actor):
         if str(actor) not in self.operators:raise ValueError("Founder authorization required.")
@@ -123,7 +124,7 @@ class Operations:
                 db.execute("DELETE FROM ops_diagnostic WHERE id NOT IN (SELECT id FROM ops_diagnostic ORDER BY id DESC LIMIT 32)")
             return report
         finally:
-            self._samples.append((time.perf_counter()-start)*1000)
+            with self._sample_lock:self._samples.append((time.perf_counter()-start)*1000)
             self._lock.release()
 
     def status(self,actor):
@@ -132,7 +133,7 @@ class Operations:
             last=db.execute("SELECT report,occurred FROM ops_diagnostic ORDER BY id DESC LIMIT 1").fetchone()
             releases=db.execute("SELECT COUNT(*) FROM ops_release WHERE revoked IS NULL").fetchone()[0]
         # Samples are per-process, never presented as trading latency.
-        samples=sorted(self._samples.copy())
+        with self._sample_lock:samples=sorted(self._samples)
         return {"uptime_seconds":int(time.monotonic()-self._started),"diagnostic_samples":len(samples),
             "diagnostic_p95_ms":round(samples[max(0,(95*len(samples)+99)//100-1)],2) if samples else None,
             "active_candidates":releases,"last_diagnostic":json.loads(last["report"]) if last else None,

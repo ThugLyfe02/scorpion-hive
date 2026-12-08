@@ -66,6 +66,23 @@ class Community:
         finally:
             db.close()
 
+    @contextmanager
+    def read_tx(self):
+        """Snapshot read without acquiring SQLite's single writer reservation."""
+        db=sqlite3.connect(self.path,timeout=5)
+        db.row_factory=sqlite3.Row
+        try:
+            db.execute("PRAGMA query_only=ON")
+            db.execute("PRAGMA foreign_keys=ON")
+            db.execute("BEGIN")
+            yield db
+            db.commit()
+        except BaseException:
+            db.rollback()
+            raise
+        finally:
+            db.close()
+
     @staticmethod
     def _profile(db, actor):
         row = db.execute("SELECT * FROM profiles WHERE actor=?", (actor,)).fetchone()
@@ -150,11 +167,11 @@ class Community:
                 "rank":rank,"badges":badges,"public":bool(p["public"]),"genesis":ordinal[0] if ordinal else None}
 
     def passport(self, actor):
-        with self.tx() as db:
+        with self.read_tx() as db:
             return self._passport(db,actor)
 
     def leaderboard(self):
-        with self.tx() as db:
+        with self.read_tx() as db:
             return [dict(r) for r in db.execute("""SELECT p.actor,COALESCE(SUM(a.points),0) AS points
                 FROM profiles p LEFT JOIN attempts a ON a.actor=p.actor WHERE p.public=1
                 GROUP BY p.actor ORDER BY points DESC,p.actor LIMIT 10""")]
@@ -183,7 +200,7 @@ class Community:
             db.execute("INSERT INTO questions(id,prompt,source,closes) VALUES(?,?,?,?)",(question,prompt,source,closes))
 
     def open_questions(self):
-        with self.tx() as db:
+        with self.read_tx() as db:
             return [dict(r) for r in db.execute("SELECT id,prompt,source,closes FROM questions WHERE outcome IS NULL AND closes>? ORDER BY closes LIMIT 5",(self.clock(),))]
 
     def forecast(self,actor,question,probability):
@@ -215,7 +232,7 @@ class Community:
             return True
 
     def calibration(self,actor):
-        with self.tx() as db:
+        with self.read_tx() as db:
             self._profile(db,actor)
             rows=db.execute("""SELECT f.probability,q.outcome FROM forecasts f JOIN questions q ON q.id=f.question
                 WHERE f.actor=? AND q.outcome IS NOT NULL""",(actor,)).fetchall()
@@ -224,7 +241,7 @@ class Community:
     def analytics(self):
         """Opt-in profile funnel, not Discord membership or verified invite attribution."""
         now=self.clock()
-        with self.tx() as db:
+        with self.read_tx() as db:
             n=db.execute("SELECT COUNT(*) FROM profiles").fetchone()[0]
             activated=db.execute("SELECT COUNT(DISTINCT actor) FROM attempts").fetchone()[0]
             weekly=db.execute("""SELECT COUNT(*) FROM (SELECT actor FROM attempts WHERE occurred>=?
@@ -243,7 +260,7 @@ class Community:
 
     def community_progress(self):
         """Lifetime cooperative milestones; no countdown, individual rankings or reward scarcity."""
-        with self.tx() as db:
+        with self.read_tx() as db:
             contributors=db.execute("SELECT COUNT(DISTINCT actor) FROM attempts").fetchone()[0]
             completed=db.execute("SELECT COUNT(*) FROM attempts").fetchone()[0]
             covered=db.execute("SELECT COUNT(DISTINCT mission) FROM attempts WHERE points>0").fetchone()[0]
@@ -251,7 +268,7 @@ class Community:
                     "catalog_size":len(MISSIONS),"goal":20}
 
     def debrief(self,actor):
-        with self.tx() as db:
+        with self.read_tx() as db:
             p=self._passport(db,actor)
             attempted={r[0] for r in db.execute("SELECT mission FROM attempts WHERE actor=?",(actor,))}
             remaining=[m for m in MISSIONS if m.id not in attempted]
@@ -278,7 +295,7 @@ class Community:
                 (actor,category,body,now)).lastrowid
 
     def feedback_queue(self):
-        with self.tx() as db:
+        with self.read_tx() as db:
             return [dict(r) for r in db.execute("SELECT id,category,body FROM feedback WHERE reviewed=0 ORDER BY id LIMIT 5")]
 
     def acknowledge_feedback(self,feedback_id):

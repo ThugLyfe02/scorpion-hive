@@ -38,7 +38,7 @@ class Collective(Evolution):
             """)
 
     def transfer_next(self,actor):
-        with self.tx() as db:
+        with self.read_tx() as db:
             self._profile(db,actor)
             attempted={r[0] for r in db.execute("SELECT mission FROM attempts WHERE actor=?",(actor,))}
             completed={r[0] for r in db.execute("SELECT question FROM transfer_attempts WHERE actor=?",(actor,))}
@@ -61,7 +61,7 @@ class Collective(Evolution):
             return {"correct":correct,"new":True,"explanation":q["explanation"]}
 
     def transfer_metrics(self):
-        with self.tx() as db:
+        with self.read_tx() as db:
             rows=[]
             for q in TRANSFER:
                 row=db.execute("""SELECT COUNT(*) n,COALESCE(SUM(t.correct),0) correct,
@@ -160,7 +160,7 @@ class Collective(Evolution):
             return True
 
     def my_delivery(self,actor):
-        with self.tx() as db:
+        with self.read_tx() as db:
             self._profile(db,actor)
             return [dict(r) for r in db.execute("""SELECT f.id,f.category,COALESCE(d.state,'pending') state,
                 d.issue_url,d.pr_url,d.release_url FROM feedback f LEFT JOIN delivery d ON d.feedback=f.id
@@ -176,7 +176,7 @@ class Collective(Evolution):
 
     def feature_evidence(self):
         """Counts observed useful actions. No automatic pruning or causal claims."""
-        with self.tx() as db:
+        with self.read_tx() as db:
             queries={"missions":"SELECT COUNT(*) FROM attempts","reviews":"SELECT COUNT(*) FROM review_first_events",
               "scenarios":"SELECT COUNT(*) FROM scenario_runs WHERE revision>=2","forecasts":"SELECT COUNT(*) FROM forecasts",
               "campaigns":"SELECT COUNT(*) FROM campaign_entries WHERE answered IS NOT NULL",
@@ -185,7 +185,7 @@ class Collective(Evolution):
             return {k:db.execute(q).fetchone()[0] for k,q in queries.items()}
 
     def leverage(self):
-        with self.tx() as db:
+        with self.read_tx() as db:
             qualified=db.execute("SELECT COUNT(*) FROM contributions WHERE state='qualified'").fetchone()[0]
             links=db.execute("SELECT COUNT(*) FROM impact_links").fetchone()[0]
             used=db.execute("""SELECT COUNT(DISTINCT l.contribution) FROM lesson_releases l

@@ -18,8 +18,12 @@ def p95(values):
     values=sorted(values)
     return values[(95*len(values)+99)//100-1]
 
-def run_case(path,actors,workers,stress):
-    store=Research(path)
+class LegacyReadResearch(Research):
+    # Matched counterfactual: retain original BEGIN IMMEDIATE behavior for reads.
+    def read_tx(self):return self.tx()
+
+def run_case(path,actors,workers,stress,legacy_reads=False):
+    store=(LegacyReadResearch if legacy_reads else Research)(path)
     identities=[f"fixture-{n}" for n in range(actors)]
     # Exclude fixture setup from measured time.
     for actor in identities:store.enroll(actor,"initiate")
@@ -43,7 +47,7 @@ def run_case(path,actors,workers,stress):
     with store.tx() as db:
         attempts=db.execute("SELECT COUNT(*),SUM(points) FROM attempts").fetchone()
         assert tuple(attempts)==(actors,100*actors)
-    return {"actors":actors,"workers":workers,"diagnostic_contention":stress,"journeys":len(times),
+    return {"read_mode":"writer-reserved" if legacy_reads else "snapshot","actors":actors,"workers":workers,"diagnostic_contention":stress,"journeys":len(times),
             "store_calls":3*len(times),"elapsed_seconds":round(elapsed,6),
             "journeys_per_second":round(actors/elapsed,3),
             "journey_median_ms":round(statistics.median(times),3),"journey_p95_ms":round(p95(times),3),
@@ -61,10 +65,23 @@ def benchmark(actors=64,workers=4,repeats=3):
         "qualification":"synthetic local community database journeys; not live Discord or execution latency",
         "results":rows,"all_contracts_passed":True}
 
+def read_comparison(actors=64,workers=4,repeats=3):
+    if not 8<=actors<=256 or not 2<=workers<=8 or not 1<=repeats<=5:raise ValueError("Invalid benchmark bounds.")
+    with tempfile.TemporaryDirectory(prefix="hive-read-comparison-") as folder:
+        rows=[]
+        for i in range(repeats):
+            # Alternate order to mitigate warm-up effects.
+            for legacy in ((True,False) if i%2==0 else (False,True)):
+                for stress in (False,True):
+                    rows.append({"repeat":i+1,**run_case(Path(folder)/f"{i}-{legacy}-{stress}.db",actors,workers,stress,legacy)})
+    return {"schema":1,"qualification":"matched synthetic WAL read isolation; not live Discord latency","results":rows}
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--actors",type=int,default=64);p.add_argument("--workers",type=int,default=4);p.add_argument("--repeats",type=int,default=3)
+    p.add_argument("--compare-reads",action="store_true")
     a=p.parse_args()
-    print(json.dumps(benchmark(a.actors,a.workers,a.repeats),indent=2,sort_keys=True))
+    fn=read_comparison if a.compare_reads else benchmark
+    print(json.dumps(fn(a.actors,a.workers,a.repeats),indent=2,sort_keys=True))
 
 if __name__=="__main__":main()

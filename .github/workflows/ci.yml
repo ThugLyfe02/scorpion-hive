@@ -21,3 +21,10 @@ jobs:
           name: hive-matched-concurrency-evidence
           path: hive-benchmark.json
           retention-days: 14
+      - run: python -m hive.benchmarks --compare-reads --actors 64 --workers 4 --repeats 3 > hive-read-comparison.json
+      - run: cat hive-read-comparison.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hive-read-isolation-evidence
+          path: hive-read-comparison.json
+          retention-days: 14

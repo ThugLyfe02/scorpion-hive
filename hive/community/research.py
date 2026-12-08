@@ -23,7 +23,7 @@ class Research(Linked):
 
     def parallax(self):
         """Same events, matched participants. External model identity is attested, not verified."""
-        with self.tx() as db:
+        with self.read_tx() as db:
             rows=db.execute("""SELECT q.outcome,m.probability/100.0 model,m.model,
                 AVG(f.probability)/100.0 crowd,AVG((f.probability/100.0-q.outcome)*(f.probability/100.0-q.outcome)) human
                 FROM questions q JOIN model_forecasts m ON m.question=q.id JOIN forecasts f ON f.question=q.id
@@ -37,7 +37,7 @@ class Research(Linked):
                 "human_brier":sum(r["human"] for r in rows)/n,"baseline_brier":0.25}
 
     def delivery_verification(self,feedback,fetch):
-        with self.tx() as db:
+        with self.read_tx() as db:
             row=db.execute("SELECT * FROM delivery WHERE feedback=?",(feedback,)).fetchone()
             if not row:raise ValueError("No delivery record.")
             data=dict(row)
