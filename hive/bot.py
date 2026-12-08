@@ -106,6 +106,9 @@ def main():
             from hive.operations import Operations
             from hive.operations_ui import register_operations
             register_operations(tree,guild,operators,Operations(community,operators),terminal_enabled,grok is not None)
+            from hive.forge import Forge
+            from hive.forge_ui import register_forge
+            register_forge(tree,guild,operators,Forge(community,operators))
         if os.environ.get("HIVE_RESEARCH_JOBS_ENABLED","false").lower()=="true":
             from concurrent.futures import ThreadPoolExecutor
             from hive.research_jobs import ResearchJobs
