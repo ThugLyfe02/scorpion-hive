@@ -53,3 +53,46 @@ test("Nemesis shield, telegraph, phase transition and extraction",()=>{
  g.player.x=b.x-80;g.player.y=b.y;b.hp=1;g.player.pulse=0;step(g,{attack:true});assert.equal(b.hp,0);assert.equal(g.bolts.length,0);
  g.player.x=g.map.exit.x;g.player.y=g.map.exit.y;step(g);assert.equal(g.status,"won");
 });
+
+test("physical traversal reaches all sectors using held inputs, no teleport or invulnerability override",()=>{
+ for(let index=0;index<LEVELS;index++){
+  const g=createGame(index,"striker");
+  function go(point){
+   const target=Math.floor(point.y/TILE)*COLS+Math.floor(point.x/TILE);
+   const start=Math.floor(g.player.y/TILE)*COLS+Math.floor(g.player.x/TILE);
+   const parents=new Map([[start,null]]),queue=[start];
+   while(queue.length&&!parents.has(target)){
+    const p=queue.shift(),x=p%COLS,y=Math.floor(p/COLS);
+    for(const [a,b] of [[x-1,y],[x+1,y],[x,y-1],[x,y+1]]){
+     const n=b*COLS+a;if(a<0||a>=COLS||b<0||b>=ROWS||parents.has(n)||blocked((a+.5)*TILE,(b+.5)*TILE,g.map.walls))continue;
+     parents.set(n,p);queue.push(n);
+    }
+   }
+   assert.ok(parents.has(target));let n=target,path=[n];while(parents.get(n)!==null){n=parents.get(n);path.push(n)}path.reverse();
+   for(const node of path){
+    const x=(node%COLS+.5)*TILE,y=(Math.floor(node/COLS)+.5)*TILE;
+    for(let k=0;k<80&&g.status==="playing"&&Math.hypot(x-g.player.x,y-g.player.y)>3;k++){
+     const dx=x-g.player.x,dy=y-g.player.y;
+     step(g,{right:dx>2,left:dx< -2,down:dy>2,up:dy< -2,attack:true});
+    }
+    assert.notEqual(g.status,"lost",g.map.name);
+   }
+  }
+  for(const c of g.map.cores)go(c);
+  assert.equal(g.collected.size,g.map.cores.length);
+  if(g.boss){
+   go({x:g.boss.x-3*TILE,y:g.boss.y});
+   // The striker is in range, outside contact distance. Dash away from
+   // predictable radial bursts when the boss telegraphs a release.
+   for(let k=0;k<1000&&g.boss.hp&&g.status==="playing";k++){
+    const b=g.boss,p=g.player;
+    const angle=Math.atan2(p.y-b.y,p.x-b.x),desired=135,radial=Math.hypot(p.x-b.x,p.y-b.y);
+    const dx=Math.cos(angle+Math.PI/2)*.6+Math.cos(angle)*(radial<desired?.4:-.4);
+    const dy=Math.sin(angle+Math.PI/2)*.6+Math.sin(angle)*(radial<desired?.4:-.4);
+    step(g,{right:dx>.2,left:dx<-.2,down:dy>.2,up:dy<-.2,attack:true,dash:b.telegraph===1});
+   }
+   assert.equal(g.boss.hp,0);assert.equal(g.status,"playing");
+  }
+  go(g.map.exit);assert.equal(g.status,"won",g.map.name);
+ }
+});

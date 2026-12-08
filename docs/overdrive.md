@@ -23,3 +23,5 @@ simulation and unit/browser coverage. No added dependencies, external assets,
 model calls, or paid infrastructure. Real Discord embedded Activity and mobile
 hardware acceptance remain separate deployment work. No claim of 3D, real
 physics fidelity, measured frame rate or community engagement improvement.
+
+Additional polish: original optional synthesized sound cues, fullscreen where supported, local sector best and extraction report, and finite-geometry checks across every renderer including boss phases. No audio plays automatically. Browser focus loss or leaving RIFT disables sound. Local session times are not verified scores.

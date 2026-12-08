@@ -75,7 +75,7 @@ export function drawRift(ctx,g,W,H,running,{reduced=false}={}){
   ctx.save();ctx.translate(b.x,b.y);ctx.rotate(t*.45);
   const vertices=Array.from({length:12},(_,i)=>[Math.cos(i*TAU/12)*(i%2?27:39),Math.sin(i*TAU/12)*(i%2?27:39)]);
   poly(ctx,vertices,"#3d203c",b.phase===2?"#ff899b":"#c9a0ed");
-  ring(ctx,0,23,"#eeb9ff",2);poly(ctx,[[0,-14],[13,0],[0,14],[-13,0]],"#e69dc5","#fff0ff");ctx.restore();
+  ring(ctx,0,0,23,"#eeb9ff",2);poly(ctx,[[0,-14],[13,0],[0,14],[-13,0]],"#e69dc5","#fff0ff");ctx.restore();
   if(shield)ring(ctx,b.x,b.y,46,"#81baff",3);
   if(b.telegraph){ring(ctx,b.x,b.y,52+(42-b.telegraph)*1.5,"#ffae8e",2);ring(ctx,b.x,b.y,58,"#ff7777",1)}
   ctx.fillStyle="#241822";ctx.fillRect(b.x-35,b.y-58,70,5);

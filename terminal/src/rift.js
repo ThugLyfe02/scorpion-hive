@@ -1,3 +1,4 @@
+import {arcadeAudio} from "./arcade-audio.js";
 import {drawRift} from "./rift-render.js";
 import {createGame,step,advanceSector,snapshot,LEVELS,STEP,LOADOUTS} from "./rift-engine.mjs";
 // Local action game: render at browser refresh rate, simulate at fixed 60Hz.
@@ -5,7 +6,8 @@ export function initRift(){
  const el=id=>document.getElementById(id),panel=el("panel-rift"),canvas=el("rift-canvas"),ctx=canvas.getContext("2d");
  let W=canvas.width,H=canvas.height;
  function adapt(){const compact=window.innerWidth<=600;W=compact?480:720;H=compact?480:450;const dpr=Math.min(2,window.devicePixelRatio||1);if(canvas.width!==W*dpr||canvas.height!==H*dpr){canvas.width=W*dpr;canvas.height=H*dpr}ctx.setTransform(dpr,0,0,dpr,0,0)}
- const held=new Set(),pointers=new Map();
+ const held=new Set(),pointers=new Map(),audio=arcadeAudio(),records=new Map();
+ let seenEffects=new WeakSet(),wasDash=false;
  const keys={KeyW:"up",ArrowUp:"up",KeyS:"down",ArrowDown:"down",KeyA:"left",ArrowLeft:"left",KeyD:"right",ArrowRight:"right",Space:"dash",ShiftLeft:"dash",ShiftRight:"dash",KeyF:"attack",KeyJ:"attack"};
  let g=createGame(),running=false,frame=0,last=0,acc=0,previous="",camera={x:0,y:0};
  const clear=()=>{held.clear();pointers.clear();for(const b of panel.querySelectorAll("[data-rift-control]"))b.setAttribute("aria-pressed","false")};
@@ -27,23 +29,35 @@ export function initRift(){
   el("rift-pause").textContent=running?"Pause":"Resume";
   el("rift-pause").disabled=s.status!=="playing";
   el("rift-next").hidden=s.status!=="won"||s.sector===LEVELS;
+  el("rift-record").textContent=records.has(g.index)?(records.get(g.index)/60).toFixed(2)+" s":"—";
+  el("rift-report").hidden=s.status==="playing";
+  if(s.status!=="playing")el("rift-report").textContent=(s.status==="won"?"EXTRACTION REPORT":"RUN REPORT")+" · "+(s.ticks/60).toFixed(2)+" s · "+s.cores+"/"+s.total+" cores · "+s.defeated+" enemies disabled";
+
  }
  const reduced=window.matchMedia("(prefers-reduced-motion: reduce)");
  function draw(){adapt();drawRift(ctx,g,W,H,running,{reduced:reduced.matches})}
  function stop(){running=false;cancelAnimationFrame(frame);frame=0;last=0;acc=0;clear();sync();draw()}
+ function mute(){audio.mute();el("rift-audio").textContent="Enable sound effects";el("rift-audio").setAttribute("aria-pressed","false")}
  function loop(t){
   if(!running||panel.hidden||document.hidden){stop();return}
   if(last)acc+=Math.min(.1,(t-last)/1000);last=t;
   while(acc>=STEP&&g.status==="playing"){step(g,input());acc-=STEP}
-  if(g.status!=="playing"){stop();return}
+  if(g.player.dash>0&&!wasDash)audio.cue("dash");wasDash=g.player.dash>0;
+  for(const f of g.effects)if(!seenEffects.has(f)){seenEffects.add(f);audio.cue(f.kind)}
+  if(g.status!=="playing"){
+   if(g.status==="won"){const old=records.get(g.index);if(old===undefined||g.ticks<old)records.set(g.index,g.ticks);audio.cue("win")}
+   stop();return
+  }
   sync();draw();frame=requestAnimationFrame(loop);
  }
  function start(){if(running||panel.hidden||g.status!=="playing")return;running=true;last=0;acc=0;canvas.focus({preventScroll:true});sync();draw();frame=requestAnimationFrame(loop)}
- function reset(index){stop();g=createGame(index,el("rift-loadout").value);previous="";sync();draw();start()}
+ function reset(index){stop();g=createGame(index,el("rift-loadout").value);seenEffects=new WeakSet();wasDash=false;previous="";sync();draw();start()}
+ el("rift-audio").addEventListener("click",async()=>{const enabled=await audio.toggle();if(panel.hidden){mute();return}el("rift-audio").textContent=enabled?"Mute sound effects":"Enable sound effects";el("rift-audio").setAttribute("aria-pressed",String(enabled))});
+ el("rift-fullscreen").addEventListener("click",async()=>{try{if(document.fullscreenElement===panel)await document.exitFullscreen();else if(panel.requestFullscreen)await panel.requestFullscreen();else throw Error("Fullscreen unavailable")}catch{el("rift-status").textContent="Fullscreen is unavailable in this browser."}});
  el("rift-loadout").addEventListener("change",()=>{stop();el("rift-status").textContent="Loadout selected. Restart sector to equip it."});
  el("rift-pause").addEventListener("click",()=>running?stop():start());
  el("rift-restart").addEventListener("click",()=>reset(g.index));
- el("rift-next").addEventListener("click",()=>{stop();g=advanceSector(g);previous="";sync();draw();start()});
+ el("rift-next").addEventListener("click",()=>{stop();g=advanceSector(g);seenEffects=new WeakSet();wasDash=false;previous="";sync();draw();start()});
  canvas.addEventListener("pointerdown",()=>canvas.focus({preventScroll:true}));
  // Scope keyboard control to the game, never intercept another input field.
  panel.addEventListener("keydown",e=>{
@@ -64,8 +78,8 @@ export function initRift(){
   b.addEventListener("blur",()=>{pointers.delete(b.dataset.riftControl);b.setAttribute("aria-pressed","false")});
  }
  window.addEventListener("resize",()=>{if(!panel.hidden)draw()});
- window.addEventListener("blur",stop);
- document.addEventListener("visibilitychange",()=>{if(document.hidden)stop()});
+ window.addEventListener("blur",()=>{stop();mute()});
+ document.addEventListener("visibilitychange",()=>{if(document.hidden){stop();mute()}});
  sync();draw();
- return {enter(){sync();draw()},leave:stop};
+ return {enter(){sync();draw()},leave(){stop();mute()}};
 }
