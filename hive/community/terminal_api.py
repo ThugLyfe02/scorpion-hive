@@ -47,7 +47,7 @@ def app_for(store,static_root,check_member):
                 if not isinstance(body,dict):return await error("Invalid request.",400)
             except (ValueError,web.HTTPException):return await error("Invalid request.",400)
             action=request.match_info["action"]
-            if action not in {"pair","passport","mission","answer","rooms","join","room","vote","atlas","events","progress","transfer","transfer-answer","lessons","lesson","lesson-answer","expedition-hub","expedition-create","expedition-join","expedition-start","expedition-status","expedition-reveal","expedition-vote","expedition-leave","vault-hub","vault-open","vault-inspect","vault-answer","constellation","multiverse-hub","multiverse-start","multiverse-status","multiverse-choice","multiverse-compare","multiverse-abandon","oracle-hub","oracle-open","oracle-answer","logout"}:
+            if action not in {"pair","passport","mission","answer","rooms","join","room","vote","atlas","events","progress","transfer","transfer-answer","lessons","lesson","lesson-answer","expedition-hub","expedition-create","expedition-join","expedition-start","expedition-status","expedition-reveal","expedition-vote","expedition-leave","vault-hub","vault-open","vault-inspect","vault-answer","constellation","multiverse-hub","multiverse-start","multiverse-status","multiverse-choice","multiverse-compare","multiverse-abandon","oracle-hub","oracle-open","oracle-answer","world-city","world-support","world-tribunal","world-hearing","world-hearing-choice","world-events","world-event-open","world-event-answer","world-event-visibility","world-event-results","world-archive","world-challenge","world-challenge-answer","world-discovery","logout"}:
                 return await error("Unknown member action.",404)
             if action=="pair":
                 try:
@@ -142,6 +142,35 @@ def app_for(store,static_root,check_member):
                     result=await asyncio.to_thread(store.oracle_open,actor,body.get("trial"))
                 elif action=="oracle-answer":
                     result=await asyncio.to_thread(store.oracle_answer,actor,body.get("trial"),body.get("stage"),body.get("probability"))
+                elif action=="world-city":
+                    result=await asyncio.to_thread(store.civilization,actor)
+                elif action=="world-support":
+                    result=await asyncio.to_thread(store.city_support,actor,body.get("district"))
+                elif action=="world-tribunal":
+                    result={"hearings":await asyncio.to_thread(store.tribunal_hub,actor)}
+                elif action=="world-hearing":
+                    result=await asyncio.to_thread(store.tribunal_open,actor,body.get("case"))
+                elif action=="world-hearing-choice":
+                    result=await asyncio.to_thread(store.tribunal_choose,actor,body.get("case"),body.get("stage"),body.get("choice"))
+                elif action=="world-events":
+                    result={"events":await asyncio.to_thread(store.olympiad_hub,actor)}
+                elif action=="world-event-open":
+                    result=await asyncio.to_thread(store.olympiad_join,actor,body.get("code"))
+                elif action=="world-event-answer":
+                    result=await asyncio.to_thread(store.olympiad_answer,actor,body.get("code"),body.get("stage"),body.get("choice"))
+                elif action=="world-event-visibility":
+                    await asyncio.to_thread(store.olympiad_visibility,actor,body.get("code"),body.get("visible"))
+                    result=await asyncio.to_thread(store.olympiad_status,actor,body.get("code"))
+                elif action=="world-event-results":
+                    result=await asyncio.to_thread(store.olympiad_results,actor,body.get("code"))
+                elif action=="world-archive":
+                    result=await asyncio.to_thread(store.archive_hub,actor)
+                elif action=="world-challenge":
+                    result=await asyncio.to_thread(store.archive_play,actor,body.get("id"))
+                elif action=="world-challenge-answer":
+                    result=await asyncio.to_thread(store.archive_answer,actor,body.get("id"),body.get("answer"))
+                elif action=="world-discovery":
+                    result=await asyncio.to_thread(store.collective_discovery,actor)
                 elif action=="logout":
                     await asyncio.to_thread(store.revoke_terminal,actor)
                     result={"revoked":True}

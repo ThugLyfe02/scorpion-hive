@@ -129,3 +129,20 @@ class TerminalTests(unittest.IsolatedAsyncioTestCase):
         data=await r.json();self.assertTrue(data["complete"]);self.assertEqual(len(data["debrief"]),6)
         self.assertEqual(self.s.passport("b")["oracle_seals"],[])
         self.assertEqual(len(self.s.passport("a")["oracle_seals"]),1)
+
+    async def test_world_tribunal_support_and_authority(self):
+        a=await self.pair("a");b=await self.pair("b")
+        self.assertEqual((await self.request("world-support",{"district":"forum"},a)).status,400)
+        r=await self.request("world-hearing",{"case":"echo-v1","actor":"b"},a)
+        self.assertNotIn("review",await r.json())
+        for n,c in enumerate((0,1,2)):
+            r=await self.request("world-hearing-choice",{"case":"echo-v1","stage":n,"choice":c},a)
+            self.assertEqual(r.status,200)
+        self.assertEqual((await r.json())["supported"],3)
+        r=await self.request("world-support",{"district":"forum"},a)
+        self.assertEqual(r.status,200)
+        self.assertEqual((await self.request("world-support",{"district":"forum"},b)).status,400)
+        r=await self.request("world-city",{},b);node=next(x for x in (await r.json())["districts"] if x["id"]=="forum")
+        self.assertEqual(node["support"],1);self.assertFalse(node["contributed"])
+        for forbidden in ("world-event-publish","world-creator-review","world-duel"):
+            self.assertEqual((await self.request(forbidden,{},a)).status,404)

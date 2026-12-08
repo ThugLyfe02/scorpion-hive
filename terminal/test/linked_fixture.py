@@ -10,6 +10,7 @@ async def main():
         s=Linked(Path(d)/"db")
         s.enroll("a","initiate");s.enroll("b","forge")
         s.create_room("test-room","Qualification exercise",10)
+        s.olympiad_publish("test-olympiad","Qualification Olympiad",15)
         async def member(actor):return actor in ("a","b")
         runner=await start_terminal(s,Path("terminal/dist"),member,"127.0.0.1",0)
         try:

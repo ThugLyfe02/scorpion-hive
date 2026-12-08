@@ -1,3 +1,5 @@
+import {worldExperiences} from "./world.js";
+import {cinemaExperience} from "./cinema.js";
 // All identity, answers and scores in linked mode are server-owned.
 export function initLinked(){
  const el=id=>document.getElementById(id);
@@ -43,6 +45,9 @@ export function initLinked(){
   for(const seal of p.multiverse_seals||[])content.append(make("span",seal,"expedition-seal"));
   content.append(make("h3","Oracle seals"));
   for(const seal of p.oracle_seals||[])content.append(make("span",seal,"expedition-seal"));
+  content.append(make("h3","Civilization record"));
+  content.append(make("p","Tribunal hearings: "+(p.tribunal_completed||0)+" · Olympiads: "+(p.olympiad_completed||0)));
+  for(const seal of p.city_contributions||[])content.append(make("span",seal,"expedition-seal"));
   content.append(make("h3","Intelligence DNA"));
   for(const [topic,r] of Object.entries(data.dna))content.append(make("p",topic+" · Foundations "+r.initial_correct+"/"+r.initial_attempted+" · Transfer "+r.transfer_correct+"/"+r.transfer_attempted));
   if(!Object.keys(data.dna).length)content.append(make("p","No topic-level assessment evidence yet."));
@@ -346,7 +351,9 @@ export function initLinked(){
   }
   content.append(action("Oracle archive",oracle));
  }
- const handlers={passport,mission,rooms,atlas,events,transfer,lab,progress,expeditions,vault,constellation,multiverse,oracle};
+ const world=worldExperiences({api,content,heading,make,action,stopLive});
+ const cinema=cinemaExperience({content,heading,make,action,stopLive,enterCity:world.civilization});
+ const handlers={passport,mission,rooms,atlas,events,transfer,lab,progress,expeditions,vault,constellation,multiverse,oracle,civilization:world.civilization,cinema};
  // One opt-in room, no background-tab or hidden-panel polling; every request is
  // authenticated by the existing membership check. Busy user actions take priority.
  setInterval(()=>{

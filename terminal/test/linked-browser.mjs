@@ -152,6 +152,36 @@ try{
  await p2.getByRole("button",{name:"Passport & DNA",exact:true}).click();
  await p2.getByRole("heading",{name:"Official Research Passport"}).waitFor();
  assert.equal(await p2.getByText("Oracle Initiate: probability-v1",{exact:true}).count(),0);
+ await p1.getByRole("button",{name:"Civilization",exact:true}).click();
+ await p1.getByRole("heading",{name:"CIVILIZATION",exact:true}).waitFor();
+ await p1.getByRole("button",{name:"Enter the Tribunal",exact:true}).click();
+ await p1.getByRole("button",{name:"Open echo-v1",exact:true}).click();
+ for(const choice of ["All reports quote one original bulletin.","Agreement may reflect a common source.","Withhold corroboration pending independent evidence."]){
+  await p1.getByRole("button",{name:choice,exact:true}).click();
+ }
+ await p1.getByText("3/3 supported decisions",{exact:true}).waitFor();
+ await p1.getByRole("button",{name:"Return to Civilization",exact:true}).click();
+ await p1.getByRole("button",{name:"Support forum",exact:true}).click();
+ await p1.getByText("Your contribution recorded.",{exact:true}).waitFor();
+ await p1.screenshot({path:"browser-evidence/civilization.png",fullPage:true});
+ await p1.getByRole("button",{name:"Genesis Olympiad",exact:true}).click();
+ await p1.getByRole("button",{name:"Open test-olympiad",exact:true}).click();
+ for(const choice of ["96","Freeze the candidate and evaluate a distinct partition","Reconcile with authoritative state","56.25%","Reserve interactive capacity and bound research jobs","One at most"]){
+  await p1.getByRole("button",{name:choice,exact:true}).click();
+ }
+ await p1.getByText("All answers locked. Scores available after event close.",{exact:true}).waitFor();
+ await p1.getByRole("button",{name:"Share anonymous alias",exact:true}).click();
+ await p1.getByRole("button",{name:"Hide my alias",exact:true}).waitFor();
+ await p1.getByRole("button",{name:"HIVE Cinema",exact:true}).click();
+ await p1.getByRole("heading",{name:"FIRST SIGNAL",exact:true}).waitFor();
+ await p1.getByRole("button",{name:"Next transmission",exact:true}).click();
+ await p1.getByRole("heading",{name:"THE CONTRADICTION",exact:true}).waitFor();
+ await p1.getByRole("button",{name:"Next transmission",exact:true}).click();
+ await p1.getByRole("heading",{name:"THE LIVING ARCHIVE",exact:true}).waitFor();
+ await p1.screenshot({path:"browser-evidence/hive-cinema.png",fullPage:true});
+ await p1.getByRole("button",{name:"Enter Civilization",exact:true}).click();
+ await p1.getByRole("heading",{name:"CIVILIZATION",exact:true}).waitFor();
+ assert.equal(await p1.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  await p1.getByRole("button",{name:"Disconnect"}).click();
  await p1.getByRole("button",{name:"Connect member session"}).waitFor();
  await p1.getByLabel("Private pairing code from /terminal-link").fill(a);
