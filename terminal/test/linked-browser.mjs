@@ -299,6 +299,22 @@ try{
  await p2.getByRole("button",{name:"AFTER DARK Arcade",exact:true}).click();
  await p2.getByRole("heading",{name:"AFTER DARK",exact:true}).waitFor();
  assert.equal(await p2.getByText("Reactor Architect",{exact:true}).count(),0);
+ // Shared server-owned board, independently linked browser accounts.
+ for(const p of pages){await p.getByRole("button",{name:"HIVE LIVE · Co-op",exact:true}).click();await p.getByRole("checkbox",{name:/I consent/}).check()}
+ await p1.getByRole("button",{name:"Create private crew",exact:true}).click();
+ const crew=p1.locator("#live-crew-code");await crew.waitFor();
+ await p2.getByLabel("Shared crew code",{exact:true}).fill(await crew.textContent());
+ await p2.getByRole("button",{name:"Join private crew",exact:true}).click();
+ await p2.getByText("2/2 real participants",{exact:true}).waitFor();
+ await p1.getByText("2/2 real participants",{exact:true}).waitFor();
+ await p1.getByRole("button",{name:"North",exact:true}).click();await p1.getByText(/Your position: 1,2/).waitFor();
+ await p1.getByRole("button",{name:"East",exact:true}).click();await p1.getByText(/Your position: 2,2/).waitFor();
+ await p2.getByRole("button",{name:"South",exact:true}).click();await p2.getByText(/Your position: 1,6/).waitFor();
+ await p2.getByRole("button",{name:"East",exact:true}).click();await p2.getByText("Gate OPEN · 0/2 cores",{exact:true}).waitFor();
+ await p1.getByText("Gate OPEN · 0/2 cores",{exact:true}).waitFor();
+ await p1.screenshot({path:"browser-evidence/hive-live.png",fullPage:true});
+ await p1.getByRole("button",{name:"Leave shared room",exact:true}).click();
+ await p1.getByRole("button",{name:"Create private crew",exact:true}).waitFor();
  await p1.getByRole("button",{name:"Disconnect"}).click();
  await p1.getByRole("button",{name:"Connect member session"}).waitFor();
  await p1.getByLabel("Private pairing code from /terminal-link").fill(a);

@@ -1,3 +1,4 @@
+import {liveWorld} from "./live-world.js";
 import {arcadeExperience} from "./arcade.js";
 import {odysseyExperiences} from "./odyssey.js";
 import {worldExperiences} from "./world.js";
@@ -8,7 +9,7 @@ export function initLinked(){
  const content=el("member-content"),state=el("linked-state");
  let session=null, busy=false, liveRoom=null, lastRoom=null;
  const pollMs=15000;
- function stopLive(){liveRoom=null;lastRoom=null;}
+ function stopLive(){liveRoom=null;lastRoom=null;shared?.stop();}
  const make=(tag,text,klass)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(klass)n.className=klass;return n};
  function action(text,fn){const b=make("button",text);b.type="button";b.addEventListener("click",()=>run(fn));return b}
  function clear(){
@@ -23,10 +24,10 @@ export function initLinked(){
   if(!response.ok){if(response.status===401||response.status===403)clear();throw Error(data.error||"Request failed.")}
   return data;
  }
- async function run(fn){
+ async function run(fn,quiet=false){
   if(busy)return;
-  busy=true;state.textContent="Working…";
-  try{await fn();state.textContent=session?"Member session connected.":"Not linked. Practice remains available."}
+  busy=true;if(!quiet)state.textContent="Working…";
+  try{await fn();if(!quiet)state.textContent=session?"Member session connected.":"Not linked. Practice remains available."}
   catch(e){state.textContent=e instanceof Error?e.message:"Request failed."}
   finally{busy=false}
  }
@@ -387,7 +388,9 @@ export function initLinked(){
   content.append(action("TRIAD progress",triad));
  }
  const arcade=arcadeExperience({api,content,heading,make,action,run,stopLive});
- const handlers={passport,mission,rooms,atlas,events,transfer,lab,progress,expeditions,vault,constellation,multiverse,oracle,civilization:world.civilization,cinema,odyssey:odyssey.campaign,triad,arcade};
+ const shared=liveWorld({api,content,heading,make,action,run,visible:()=>Boolean(session)&&!document.hidden&&!el("panel-linked").hidden});
+ const handlers={passport,mission,rooms,atlas,events,transfer,lab,progress,expeditions,vault,constellation,multiverse,oracle,civilization:world.civilization,cinema,odyssey:odyssey.campaign,triad,arcade,shared:shared.hub};
+ setInterval(()=>{if(session&&!busy&&!document.hidden&&!el("panel-linked").hidden)run(async()=>shared.poll(),true)},3000);
  // One opt-in room, no background-tab or hidden-panel polling; every request is
  // authenticated by the existing membership check. Busy user actions take priority.
  setInterval(()=>{
@@ -398,6 +401,7 @@ export function initLinked(){
    if(liveRoom===code&&!el("panel-linked").hidden&&JSON.stringify(r)!==lastRoom)await showRoom(r);
   });
  },pollMs);
+ new MutationObserver(()=>{if(el("panel-linked").hidden)stopLive()}).observe(el("panel-linked"),{attributes:true,attributeFilter:["hidden"]});
  document.querySelectorAll("[data-panel]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.panel!=="linked")stopLive()}));
  document.querySelectorAll("[data-member]").forEach(b=>b.addEventListener("click",()=>{stopLive();run(handlers[b.dataset.member])}));
  el("pair-form").addEventListener("submit",e=>{e.preventDefault();run(async()=>{

@@ -65,7 +65,7 @@ def app_for(store,static_root,check_member):
             if not auth.startswith("Bearer "):return await error("Pair in Discord first.",401)
             try:actor=await asyncio.to_thread(store.terminal_actor,auth[7:])
             except ValueError:return await error("Session expired or revoked.",401)
-            binding=hashlib.sha256(auth[7:].encode()).hexdigest()
+            binding=hashlib.sha256(auth[7:].encode()).hexdigest() if action.startswith("live-") else None
             if action.startswith("live-") and not live.admit(actor):
                 return await error("Shared world rate limit; retry shortly.",429)
             if not await check_member(actor):
