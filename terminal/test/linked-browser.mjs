@@ -356,6 +356,17 @@ try{
  await p1.getByRole("button",{name:"Leave live campus",exact:true}).click();
  await p2.getByText(/1\/4 real participants/).waitFor();
  await p2.getByRole("button",{name:"Leave live campus",exact:true}).click();
+ await p1.getByRole("button",{name:"Genesis Metropolis",exact:true}).click();
+ await p1.getByRole("heading",{name:"GENESIS INFINITY // METROPOLIS",exact:true}).waitFor();
+ await p1.getByRole("button",{name:"Contribute observatory",exact:true}).click();
+ await p1.getByText("1/2 distinct supporters · Under construction",{exact:true}).waitFor();
+ await p2.getByRole("button",{name:"Genesis Metropolis",exact:true}).click();
+ await p2.getByRole("button",{name:"Contribute observatory",exact:true}).click();
+ await p2.getByText("2/2 distinct supporters · Constructed",{exact:true}).waitFor();
+ await p2.screenshot({path:"browser-evidence/metropolis.png",fullPage:true});
+ await p2.getByRole("button",{name:"Withdraw observatory",exact:true}).click();
+ await p2.getByRole("button",{name:"Confirm withdrawal",exact:true}).click();
+ await p2.getByText("1/2 distinct supporters · Under construction",{exact:true}).waitFor();
  await p1.getByRole("button",{name:"Disconnect"}).click();
  await p1.getByRole("button",{name:"Connect member session"}).waitFor();
  await p1.getByLabel("Private pairing code from /terminal-link").fill(a);

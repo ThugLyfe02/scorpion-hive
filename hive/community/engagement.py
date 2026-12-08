@@ -19,6 +19,7 @@ def engagement(store):
           ("dispatches","SELECT actor,occurred FROM city_dispatches"),
           ("odyssey","SELECT actor,earned FROM odyssey_seals"),
           ("relay","SELECT actor,earned FROM relay_seals"),
+          ("convergence","SELECT actor,earned FROM genesis_convergence"),
           ("triad","SELECT actor,earned FROM referral_awards"),
           ("arcade_first_wins","SELECT actor,earned FROM arcade_records"),
           ("creator_play","SELECT a.actor,a.occurred FROM archive_attempts a JOIN archive_drafts d ON d.id=a.draft WHERE d.state='published' AND d.actor<>a.actor"),

@@ -22,7 +22,7 @@ export function campusExperience({token,content,heading,make,action,visible}){
   const label=make("label"," I consent to shared campus presence.");label.prepend(consent);
   content.append(label,action("Create live campus",async()=>{if(!consent.checked)throw Error("Consent required.");connect(null)}),
    code,action("Join live campus",async()=>{if(!consent.checked)throw Error("Consent required.");connect(code.value.trim())}),
-   make("p","Rooms are ephemeral. Returning requires joining an existing room by code; your position resets. No chat, official rewards, or persistent motion history.","fine"));
+   make("p","Rooms are ephemeral. Returning requires joining an existing room by code; your position resets. Only the two actual relay occupants can earn a durable Convergence milestone; no chat or persistent motion history.","fine"));
  }
  function connect(code){
   stop();if(!visible()||!token())return;
@@ -46,7 +46,7 @@ export function campusExperience({token,content,heading,make,action,visible}){
   if(!scene)return;
   const r=scene.latest,p=r.players.find(p=>p.slot===r.you);
   canvas.dataset.players=String(r.players.length);canvas.dataset.x=String(p.x);canvas.dataset.y=String(p.y);canvas.dataset.tick=String(r.tick);
-  status.textContent=r.players.length+"/4 real participants · "+(r.complete?"RELAY SYNCHRONIZED":"Relay "+Math.round(r.progress/40*100)+"%");
+  status.textContent=r.players.length+"/4 real participants · "+(r.complete?(r.recorded?"RELAY SYNCHRONIZED · evidence recorded":"RELAY SYNCHRONIZED · evidence pending"):"Relay "+Math.round(r.progress/40*100)+"%");
  }
  function build(){
   heading("GENESIS LIVE PRIME // THE CONVERGENCE");

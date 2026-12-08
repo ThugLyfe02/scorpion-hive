@@ -1,3 +1,4 @@
+import {metropolisExperience} from "./metropolis.js";
 import {campusExperience} from "./campus.js";
 import {avatarExperience} from "./avatar.js";
 import {foundryExperience} from "./foundry.js";
@@ -54,6 +55,7 @@ export function initLinked(launchWorld,applyAvatar){
   content.append(make("h3","Civilization record"));
   content.append(make("p","Tribunal hearings: "+(p.tribunal_completed||0)+" · Olympiads: "+(p.olympiad_completed||0)));
   for(const seal of p.city_contributions||[])content.append(make("span",seal,"expedition-seal"));
+  if(p.genesis_convergence)content.append(make("span","Convergence Architect","expedition-seal"));
   for(const seal of p.arcade_seals||[])content.append(make("span",seal,"expedition-seal"));
   if(p.referral_award)content.append(make("span",p.referral_award,"expedition-seal"));
   if(p.odyssey_seal)content.append(make("span","Archive Voyager","expedition-seal"));
@@ -395,7 +397,8 @@ export function initLinked(launchWorld,applyAvatar){
  const foundry=foundryExperience({api,content,heading,make,action,run,launch:launchWorld});
  const avatar=avatarExperience({api,content,heading,make,action,run,apply:applyAvatar});
  const campus=campusExperience({token:()=>session,content,heading,make,action,visible:()=>Boolean(session)&&!document.hidden&&!el("panel-linked").hidden});
- const handlers={passport,mission,rooms,atlas,events,transfer,lab,progress,expeditions,vault,constellation,multiverse,oracle,civilization:world.civilization,cinema,odyssey:odyssey.campaign,triad,arcade,shared:shared.hub,foundry,avatar,campus:campus.hub};
+ const metropolis=metropolisExperience({api,content,heading,make,action,navigate:async name=>{stopLive();await handlers[name]()}});
+ const handlers={passport,mission,rooms,atlas,events,transfer,lab,progress,expeditions,vault,constellation,multiverse,oracle,civilization:world.civilization,cinema,odyssey:odyssey.campaign,triad,arcade,shared:shared.hub,foundry,avatar,campus:campus.hub,metropolis};
  setInterval(()=>{if(session&&!busy&&!document.hidden&&!el("panel-linked").hidden)run(async()=>shared.poll(),true)},3000);
  // One opt-in room, no background-tab or hidden-panel polling; every request is
  // authenticated by the existing membership check. Busy user actions take priority.

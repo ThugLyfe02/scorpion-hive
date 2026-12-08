@@ -47,6 +47,7 @@ class Room:
     ticks:int=0
     occupants:tuple=()
     persisted:bool=False
+    witnesses:tuple=()
 
 class Campus:
     def __init__(self,clock=time.monotonic):
@@ -97,7 +98,8 @@ class Campus:
                 # Exactly the same pair must hold both pads for all 40 ticks.
                 r.sync_ticks=r.sync_ticks+1 if pair and pair==r.occupants else int(bool(pair))
                 r.occupants=pair
-                if r.sync_ticks>=40:r.complete=True;self.metrics["cooperative_completions"]+=1
+                if r.sync_ticks>=40:
+                    r.complete=True;r.witnesses=tuple(r.pilots[a] for a in pair);self.metrics["cooperative_completions"]+=1
     def view(self,r,p):
         return {"type":"snapshot","code":r.code,"you":p.slot,"tick":r.ticks,"ack":p.seq,
                 "players":[{"slot":v.slot,"x":round(v.x,2),"y":round(v.y,2),"suit":v.suit} for v in sorted(r.pilots.values(),key=lambda p:p.slot)],
@@ -122,12 +124,14 @@ def install_campus(app,store,check_member):
                         # Persist only participants who actually held the relay.
                         # No motion records. Recheck membership before writing.
                         try:
-                            if not all(a in room.pilots for a in room.occupants):continue
+                            if not all(room.pilots.get(a) is p for a,p in zip(room.occupants,room.witnesses)):continue
                             checks=await asyncio.gather(*(asyncio.wait_for(check_member(a),3) for a in room.occupants))
-                            if all(checks) and all(a in room.pilots for a in room.occupants):
+                            if all(checks) and all(room.pilots.get(a) is p for a,p in zip(room.occupants,room.witnesses)):
                                 await asyncio.to_thread(store.record_convergence,room.occupants)
                                 room.persisted=True
-                        except (ValueError,asyncio.TimeoutError):pass
+                        except Exception:
+                            # Fail closed, retain the room-local outcome, retry boundedly.
+                            campus.metrics["persistence_errors"]=campus.metrics.get("persistence_errors",0)+1
         tasks=[asyncio.create_task(ticker()),asyncio.create_task(persist())]
         try:yield
         finally:
