@@ -42,7 +42,7 @@ class CommandBudget(unittest.IsolatedAsyncioTestCase):
             self.assertLessEqual(len(commands)+4,100)
             group=tree.get_command("hive-lab",guild=guild)
             self.assertEqual(len(group.commands),9)
-            self.assertEqual(len(tree.get_command('expedition',guild=guild).commands),19)
+            self.assertEqual(len(tree.get_command('expedition',guild=guild).commands),22)
             self.assertEqual(len(view.children),8)
             self.assertEqual(sum(b.custom_id.startswith("hive:launch:v1:") for b in view.children),5)
             self.assertEqual(len(commands)+4,100)

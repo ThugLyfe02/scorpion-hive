@@ -5,6 +5,7 @@ from discord import app_commands
 from .navigation import ActionView
 from .expedition_catalog import EPISODES
 from .multiverse import WORLDS
+from .oracle_trials import TRIALS
 
 GOLD=0xD4AF37
 
@@ -80,13 +81,13 @@ def register_expeditions(tree,guild,store):
             e.add_field(name=episode["title"],value=episode["teaser"],inline=False)
             buttons.append(("Create "+episode["title"],lambda j,id=episode["id"]:create.callback(j,id)))
         available=[x for x in r["rooms"] if x["participants"]<3][:3]
-        for room in available:
+        for room in available[:2]:
             e.add_field(name="RECRUITING // "+room["title"],value=f"{room['code']} · {room['participants']}/3 analysts",inline=False)
             buttons.append(("Join "+room["code"],lambda j,code=room["code"]:join.callback(j,code)))
         for room in r["mine"][:1]:
             e.add_field(name="YOUR DOSSIER // "+room["title"],value=f"{room['code']} · {room['state']} · {room['correct']} supported decisions",inline=False)
             buttons.append(("Open "+room["code"],lambda j,code=room["code"]:status.callback(j,code)))
-        buttons.extend([("Mirage Vault",vault.callback),("Constellation",constellation.callback),("Multiverse",multiverse.callback)])
+        buttons.extend([("Mirage Vault",vault.callback),("Constellation",constellation.callback),("Multiverse",multiverse.callback),("Oracle Trials",oracle.callback)])
         e.add_field(name="YOUR SEALS",value=" · ".join(r["seals"]) or "Complete your first expedition.",inline=False)
         e.set_footer(text="Participation is voluntary; no daily streaks or financial rewards.")
         await send(i,embed=e,view=action(i,buttons))
@@ -240,4 +241,38 @@ def register_expeditions(tree,guild,store):
             return
         r=await call(i,store.multiverse_abandon,run)
         if r:await send(i,"Timeline closed. No participation penalty.")
+    async def show_oracle(i,r):
+        e=discord.Embed(title=r["title"],color=GOLD)
+        if r["complete"]:
+            e.description=f"Mean expected Brier regret: {r['regret']:.6f} · 50% reference: {r['neutral_regret']:.6f}. Lower is better."
+            for n,x in enumerate(r["debrief"],1):
+                e.add_field(name=f"QUESTION {n:02d} · {x['estimate']}% vs {x['percent']}%",value=x["explanation"],inline=False)
+            e.add_field(name="PASSPORT SEAL",value=r["seal"],inline=False)
+            buttons=[("Oracle archive",oracle.callback)]
+        else:
+            e.description=r["prompt"]
+            e.add_field(name="QUESTION",value=f"{r['stage']+1}/{r['total']}",inline=False)
+            e.add_field(name="SUBMIT PROBABILITY",value=f"Use /expedition oracle-answer trial:{r['id']} stage:{r['stage']} probability:... (integer 0–100). Answers lock until the final debrief.",inline=False)
+            buttons=[("0%",lambda j:oracle_answer.callback(j,r["id"],r["stage"],0)),
+                     ("25%",lambda j:oracle_answer.callback(j,r["id"],r["stage"],25)),
+                     ("50%",lambda j:oracle_answer.callback(j,r["id"],r["stage"],50)),
+                     ("75%",lambda j:oracle_answer.callback(j,r["id"],r["stage"],75)),
+                     ("100%",lambda j:oracle_answer.callback(j,r["id"],r["stage"],100))]
+        e.set_footer(text="Mathematically authored probabilities · not empirical calibration, investing or wagering.")
+        await send(i,embed=e,view=action(i,buttons))
+    @group.command(name="oracle",description="Open the probability reasoning trials")
+    async def oracle(i:discord.Interaction):
+        r=await call(i,store.oracle_hub)
+        if r is None:return
+        e=discord.Embed(title="NEXUS // ORACLE TRIALS",color=GOLD,description="Six probability problems per trial. Lock every estimate before the mathematical debrief.")
+        await send(i,embed=e,view=action(i,[(x["title"].split("//")[-1].strip(),lambda j,k=x["id"]:oracle_open.callback(j,k)) for x in r]))
+    @group.command(name="oracle-open",description="Start or resume your probability trial")
+    @app_commands.choices(trial=[app_commands.Choice(name=v[0],value=k) for k,v in TRIALS.items()])
+    async def oracle_open(i:discord.Interaction,trial:str):
+        r=await call(i,store.oracle_open,trial)
+        if r is not None:await show_oracle(i,r)
+    @group.command(name="oracle-answer",description="Lock your probability estimate for the current question")
+    async def oracle_answer(i:discord.Interaction,trial:str,stage:app_commands.Range[int,0,5],probability:app_commands.Range[int,0,100]):
+        r=await call(i,store.oracle_answer,trial,stage,probability)
+        if r is not None:await show_oracle(i,r)
     return group
