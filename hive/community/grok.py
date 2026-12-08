@@ -5,6 +5,7 @@ import sqlite3
 import time
 import urllib.request
 from .catalog import BY_ID
+from .olympiad import PACKS
 
 ROLES={"nemesis":"Find a flaw in the hypothetical reasoning and explain the counterexample.",
        "cassandra":"Explain uncertainty and an overlooked downside assumption.",
@@ -46,6 +47,21 @@ class Grok:
               elapsed_ms INTEGER, occurred REAL NOT NULL,
               PRIMARY KEY(actor,mission,model,role))""")
 
+            db.execute("""CREATE TABLE IF NOT EXISTS ai_olympiad(
+              actor TEXT REFERENCES profiles(actor) ON DELETE CASCADE, event TEXT NOT NULL,
+              stage INTEGER NOT NULL, model TEXT NOT NULL,
+              state TEXT NOT NULL CHECK(state IN('requested','completed','unavailable')),
+              answer INTEGER CHECK(answer BETWEEN 0 AND 2), occurred REAL NOT NULL,
+              PRIMARY KEY(actor,event,stage,model))""")
+
+    def _reserve_quota(self,db,actor,count):
+        day=int(self.clock()//86400)
+        total=db.execute("SELECT count FROM ai_quota WHERE day=?",(day,)).fetchone()
+        user=db.execute("SELECT count FROM ai_member_quota WHERE actor=? AND day=?",(actor,day)).fetchone()
+        if (total[0] if total else 0)+count>self.limit or (user[0] if user else 0)+count>2:raise ValueError("Daily AI request quota reached.")
+        db.execute("INSERT INTO ai_quota VALUES(?,?) ON CONFLICT(day) DO UPDATE SET count=count+excluded.count",(day,count))
+        db.execute("INSERT INTO ai_member_quota VALUES(?,?,?) ON CONFLICT(actor,day) DO UPDATE SET count=count+excluded.count",(actor,day,count))
+
     def _reserve(self,actor,mission,count,arena=False,council=False):
         m=BY_ID.get(mission)
         if not m:raise ValueError("Choose a supported catalog mission.")
@@ -58,11 +74,7 @@ class Grok:
                 raise ValueError("This model comparison is already recorded or pending; no repeat inference.")
             if council and db.execute("SELECT 1 FROM ai_council WHERE actor=? AND mission=? AND model=?",(actor,mission,self.model)).fetchone():
                 raise ValueError("Council already requested; no repeat inference.")
-            total=db.execute("SELECT count FROM ai_quota WHERE day=?",(day,)).fetchone()
-            user=db.execute("SELECT count FROM ai_member_quota WHERE actor=? AND day=?",(actor,day)).fetchone()
-            if (total[0] if total else 0)+count>self.limit or (user[0] if user else 0)+count>2:raise ValueError("Daily AI request quota reached.")
-            db.execute("INSERT INTO ai_quota VALUES(?,?) ON CONFLICT(day) DO UPDATE SET count=count+excluded.count",(day,count))
-            db.execute("INSERT INTO ai_member_quota VALUES(?,?,?) ON CONFLICT(actor,day) DO UPDATE SET count=count+excluded.count",(actor,day,count))
+            self._reserve_quota(db,actor,count)
             if arena:
                 db.execute("INSERT INTO ai_arena VALUES(?,?,?,'requested',NULL,?)",(actor,mission,self.model,self.clock()))
             if council:
@@ -183,3 +195,45 @@ class Grok:
         return {"model":self.model,"mission":mission,"human_correct":human[0]==m.answer,
             "roles":result,"agreement":result[0]["answer"]==result[1]["answer"] if both else None,
             "qualification":"same provider, two prompts, one fixed educational question; not independent agents or investment advice"}
+
+    def olympiad_duel(self,actor,event,stage):
+        """One blinded provider judgment of a completed, closed authored question."""
+        if type(stage) is not int or not 0<=stage<6:raise ValueError("Invalid question index.")
+        with self.store.tx() as db:
+            r=self.store._olympiad_view(db,actor,event)
+            if not r["closed"] or r["cancelled"] or not r["complete"]:
+                raise ValueError("Finish a closed Olympiad first.")
+            e=self.store._olympiad_event(db,event);q=PACKS[e["pack"]][stage]
+            if db.execute("SELECT 1 FROM ai_olympiad WHERE actor=? AND event=? AND stage=? AND model=?",(actor,event,stage,self.model)).fetchone():
+                raise ValueError("Comparison already recorded; no rerolls.")
+            self._reserve_quota(db,actor,1)
+            db.execute("INSERT INTO ai_olympiad VALUES(?,?,?,?,'requested',NULL,?)",(actor,event,stage,self.model,self.clock()))
+        payload={"model":self.model,"store":False,"max_output_tokens":450,
+            "input":[{"role":"system","content":"Answer the following fixed educational multiple-choice question using only the digit 0, 1 or 2."},
+                     {"role":"user","content":q.prompt+"\n"+"\n".join(f"{n}: {c}" for n,c in enumerate(q.choices))}]}
+        answer=None
+        try:
+            data=self.send(self.key,payload)
+            if data.get("status")!="completed":raise ValueError("Incomplete.")
+            text="".join(c["text"] for item in data.get("output",[]) if item.get("type")=="message"
+                for c in item.get("content",[]) if c.get("type")=="output_text" and isinstance(c.get("text"),str)).strip()
+            if text not in ("0","1","2"):raise ValueError("Invalid response.")
+            answer=int(text)
+        except Exception:pass
+        with self.store.tx() as db:
+            if not db.execute("UPDATE ai_olympiad SET state=?,answer=? WHERE actor=? AND event=? AND stage=? AND model=? AND state='requested'",
+                ("completed" if answer is not None else "unavailable",answer,actor,event,stage,self.model)).rowcount:
+                raise ValueError("Comparison no longer exists.")
+        return self.olympiad_duel_result(actor,event,stage)
+
+    def olympiad_duel_result(self,actor,event,stage):
+        if type(stage) is not int or not 0<=stage<6:raise ValueError("Invalid question index.")
+        with self.store.read_tx() as db:
+            self.store._profile(db,actor);e=self.store._olympiad_event(db,event);q=PACKS[e["pack"]][stage]
+            r=db.execute("SELECT state,answer FROM ai_olympiad WHERE actor=? AND event=? AND stage=? AND model=?",
+                (actor,event,stage,self.model)).fetchone()
+            human=db.execute("SELECT choice FROM olympiad_answers WHERE actor=? AND event=? AND stage=?",(actor,event,stage)).fetchone()
+            if not r or not human:raise ValueError("No stored duel.")
+            return {"model":self.model,"state":r["state"],"human_correct":human[0]==q.answer,
+                "model_correct":None if r["answer"] is None else r["answer"]==q.answer,
+                "qualification":"Single authored question, not a general intelligence benchmark."}
