@@ -41,18 +41,20 @@ export function campusExperience({token,content,heading,make,action,visible}){
   };
   socket.onclose=()=>{if(id===epoch){stop();if(visible()){heading("Campus disconnected");content.append(make("p","Connection closed. Rejoin using your crew code if the room still exists."),action("Return to campus lobby",async()=>lobby()))}}};
  }
- let canvas,ctx,status,crew;
+ let canvas,ctx,status,crew,civic;
+ const landmarks={citadel:[170,72],observatory:[480,75],foundry:[790,75],athenaeum:[170,565],rift:[480,565],convergence:[790,565]};
  function sync(){
   if(!scene)return;
   const r=scene.latest,p=r.players.find(p=>p.slot===r.you);
   canvas.dataset.players=String(r.players.length);canvas.dataset.x=String(p.x);canvas.dataset.y=String(p.y);canvas.dataset.tick=String(r.tick);
+  civic.textContent="Metropolis: "+(r.districts||[]).filter(d=>d.unlocked).length+"/6 constructed · live aggregate";
   status.textContent=r.players.length+"/4 real participants · "+(r.complete?(r.recorded?"RELAY SYNCHRONIZED · evidence recorded":"RELAY SYNCHRONIZED · evidence pending"):"Relay "+Math.round(r.progress/40*100)+"%");
  }
  function build(){
   heading("GENESIS LIVE PRIME // THE CONVERGENCE");
-  crew=make("strong",scene.world.code);crew.id="campus-code";status=make("p",undefined,"verdict");status.id="campus-status";
+  crew=make("strong",scene.world.code);crew.id="campus-code";status=make("p",undefined,"verdict");status.id="campus-status";civic=make("p",undefined,"fine");
   canvas=make("canvas");canvas.id="campus-canvas";canvas.width=960;canvas.height=640;canvas.tabIndex=0;canvas.setAttribute("aria-label","Shared continuous campus. Hold WASD or arrows to move.");
-  ctx=canvas.getContext("2d");content.append(make("p","Private crew code"),crew,status,canvas);
+  ctx=canvas.getContext("2d");content.append(make("p","Private crew code"),crew,status,civic,canvas);
   const controls=make("div",undefined,"live-controls");
   const handlers=[];const on=(target,event,fn)=>{target.addEventListener(event,fn);handlers.push(()=>target.removeEventListener(event,fn))};
   for(const [bit,label] of [[1,"Campus up"],[4,"Campus left"],[2,"Campus down"],[8,"Campus right"]]){
@@ -78,6 +80,14 @@ export function campusExperience({token,content,heading,make,action,visible}){
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle="#0b1520";ctx.fillRect(0,0,W,H);
   for(let x=0;x<W;x+=40)for(let y=0;y<H;y+=40){ctx.strokeStyle="#344d5e55";ctx.strokeRect(x+.5,y+.5,39,39)}
   for(const [x,y,w,h] of world.walls){ctx.fillStyle="#2c4353";ctx.fillRect(x,y,w,h);ctx.strokeStyle="#6c8795";ctx.strokeRect(x+3,y+3,w-6,h-6)}
+  for(const d of latest.districts||[]){
+   const location=landmarks[d.id];if(!location)continue;
+   const [x,y]=location,c=d.unlocked?"#e7c676":"#6b7c89";
+   ctx.fillStyle=d.unlocked?"#49391e":"#16232f";ctx.fillRect(x-68,y-22,136,44);
+   ctx.strokeStyle=c;ctx.lineWidth=2;ctx.strokeRect(x-68,y-22,136,44);
+   ctx.fillStyle=c;ctx.font="bold 10px system-ui";ctx.textAlign="center";ctx.fillText(d.title,x,y-3);
+   ctx.font="10px system-ui";ctx.fillText(d.unlocked?"CONSTRUCTED":d.support+"/"+d.threshold+" SUPPORTERS",x,y+12);
+  }
   for(const [x,y] of world.pads){
    const c=latest.complete?"#94e7ba":"#e7c676",g=ctx.createRadialGradient(x,y,0,x,y,65);g.addColorStop(0,c+"66");g.addColorStop(1,"transparent");
    ctx.fillStyle=g;ctx.fillRect(x-65,y-65,130,130);ctx.strokeStyle=c;ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,y,27,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.arc(x,y,35,-Math.PI/2,-Math.PI/2+Math.PI*2*latest.progress/40);ctx.stroke();

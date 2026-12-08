@@ -63,3 +63,10 @@ jobs:
           name: hyperion-campus-tick-evidence
           path: campus-benchmark.json
           retention-days: 14
+      - run: python -m hive.campus_socket_qualification > campus-socket.json
+      - run: cat campus-socket.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: genesis-loopback-socket-evidence
+          path: campus-socket.json
+          retention-days: 14

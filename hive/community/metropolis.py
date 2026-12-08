@@ -50,14 +50,22 @@ class Metropolis:
                     if not db.execute("SELECT 1 FROM terminal_access WHERE actor=? AND hash=? AND kind='session' AND expires>?",(a,key,self.clock())).fetchone():raise ValueError("Original session no longer eligible.")
             db.executemany("INSERT OR IGNORE INTO genesis_convergence VALUES(?,?)",
                            [(a,self.clock()) for a in actors])
+    def _district_counts(self,db):
+        result={}
+        for id,title,description,source,threshold in DISTRICTS:
+            q=QUERIES[source].replace("actor=?","actor=c.actor")
+            n=db.execute("SELECT COUNT(*) FROM genesis_contributions c WHERE c.district=? AND EXISTS("+q+")",(id,)).fetchone()[0]
+            result[id]={"id":id,"title":title,"support":n,"threshold":threshold,"unlocked":n>=threshold}
+        return result
+    def campus_districts(self):
+        # Public-to-authenticated-members aggregate, never contributor identity.
+        with self.read_tx() as db:return list(self._district_counts(db).values())
     def _metropolis(self,db,actor):
         self._profile(db,actor)
         evidence={k:bool(db.execute(q,(actor,)).fetchone()) for k,q in QUERIES.items()}
-        nodes=[]
+        nodes=[];counts=self._district_counts(db)
         for id,title,description,source,threshold in DISTRICTS:
-            # Static SQL only. Each source query uses exactly one actor parameter.
-            q=QUERIES[source].replace("actor=?","actor=c.actor")
-            support=db.execute("SELECT COUNT(*) FROM genesis_contributions c WHERE c.district=? AND EXISTS("+q+")",(id,)).fetchone()[0]
+            support=counts[id]["support"]
             contributed=bool(db.execute("SELECT 1 FROM genesis_contributions WHERE actor=? AND district=?",(actor,id)).fetchone())
             nodes.append({"id":id,"title":title,"description":description,"source":source,"threshold":threshold,
                           "support":support,"unlocked":support>=threshold,"eligible":evidence[source],"contributed":contributed})

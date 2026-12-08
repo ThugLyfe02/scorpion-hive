@@ -56,6 +56,7 @@ class Campus:
         self.clock=clock
         self.rooms={}
         self.sockets=set()
+        self.districts=[]
         self.metrics={"rooms_created":0,"connections":0,"inputs":0,"rejected":0,"cooperative_completions":0,"ticks":0}
     def join(self,actor,code,suit,consent,binding=""):
         if consent is not True:raise ValueError("Presence consent required.")
@@ -105,7 +106,7 @@ class Campus:
     def view(self,r,p):
         return {"type":"snapshot","code":r.code,"you":p.slot,"tick":r.ticks,"ack":p.seq,
                 "players":[{"slot":v.slot,"x":round(v.x,2),"y":round(v.y,2),"suit":v.suit} for v in sorted(r.pilots.values(),key=lambda p:p.slot)],
-                "progress":min(40,r.sync_ticks),"complete":r.complete,"recorded":r.persisted}
+                "progress":min(40,r.sync_ticks),"complete":r.complete,"recorded":r.persisted,"districts":self.districts}
     def status(self):
         return {**self.metrics,"rooms":len(self.rooms),"players":sum(len(r.pilots) for r in self.rooms.values()),"sockets":len(self.sockets)}
 
@@ -121,6 +122,9 @@ def install_campus(app,store,check_member):
         async def persist():
             while True:
                 await asyncio.sleep(1)
+                if campus.rooms:
+                    try:campus.districts=await asyncio.to_thread(store.campus_districts)
+                    except Exception:campus.districts=[]
                 for room in tuple(campus.rooms.values()):
                     if room.complete and not room.persisted:
                         # Persist only participants who actually held the relay.
@@ -164,6 +168,7 @@ def install_campus(app,store,check_member):
             avatar=await asyncio.to_thread(store.avatar,actor)
             # Revalidate after the external membership check.
             if await asyncio.to_thread(store.terminal_actor,token)!=actor:raise ValueError("Session changed.")
+            campus.districts=await asyncio.to_thread(store.campus_districts)
             room,pilot=campus.join(actor,hello["code"],avatar["equipped"]["suit"],hello["consent"],hashlib.sha256(token.encode("ascii")).hexdigest())
             observe()
             await asyncio.wait_for(ws.send_json({"type":"welcome","width":WIDTH,"height":HEIGHT,"walls":WALLS,"pads":PADS,**{k:v for k,v in campus.view(room,pilot).items() if k!="type"}}),2)
