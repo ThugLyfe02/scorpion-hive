@@ -25,9 +25,9 @@ def register_jobs(tree,guild,operators,jobs,pool):
         try:lease=await asyncio.to_thread(jobs.claim,str(i.user.id),job_id)
         except ValueError as e:return await send(i,str(e))
         def work():
-            from .arena import tournament
+            from .research_worker import run_isolated
             try:
-                r=tournament();jobs.finish(job_id,lease,r);return r
+                r=run_isolated();jobs.finish(job_id,lease,r);return r
             except BaseException:
                 jobs.fail(job_id,lease);raise
         try:

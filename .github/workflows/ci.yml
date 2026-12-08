@@ -35,3 +35,10 @@ jobs:
           name: hive-offline-arena-evidence
           path: hive-arena.json
           retention-days: 14
+      - run: python -c "import json; from hive.research_worker import run_isolated; r=run_isolated('stress'); assert not r['eligible_for_review'] and not r['promotion']; print(json.dumps(r,indent=2))" > hive-stress.json
+      - run: cat hive-stress.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hive-adversarial-stress-evidence
+          path: hive-stress.json
+          retention-days: 14

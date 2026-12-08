@@ -7,7 +7,7 @@ import json
 import re
 import time
 import uuid
-from .arena import tournament
+from .research_worker import run_isolated
 from .community.qualification import canonical_digest
 
 class ResearchJobs:
@@ -63,7 +63,7 @@ class ResearchJobs:
     def run(self,actor,event):
         lease=self.claim(actor,event)
         try:
-            report=tournament()
+            report=run_isolated()
             self.finish(event,lease,report)
         except BaseException:
             self.fail(event,lease)
