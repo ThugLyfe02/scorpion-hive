@@ -76,9 +76,10 @@ def register_expeditions(tree,guild,store):
         for room in available:
             e.add_field(name="RECRUITING // "+room["title"],value=f"{room['code']} · {room['participants']}/3 analysts",inline=False)
             buttons.append(("Join "+room["code"],lambda j,code=room["code"]:join.callback(j,code)))
-        for room in r["mine"][:4]:
+        for room in r["mine"][:2]:
             e.add_field(name="YOUR DOSSIER // "+room["title"],value=f"{room['code']} · {room['state']} · {room['correct']} supported decisions",inline=False)
             buttons.append(("Open "+room["code"],lambda j,code=room["code"]:status.callback(j,code)))
+        buttons.extend([("Mirage Vault",vault.callback),("Constellation",constellation.callback)])
         e.add_field(name="YOUR SEALS",value=" · ".join(r["seals"]) or "Complete your first expedition.",inline=False)
         e.set_footer(text="Participation is voluntary; no daily streaks or financial rewards.")
         await send(i,embed=e,view=action(i,buttons))
@@ -114,4 +115,57 @@ def register_expeditions(tree,guild,store):
             return
         r=await call(i,store.expedition_leave,code)
         if r:await send(i,"You left the crew. No penalty. Open /expedition hub.")
+    async def show_vault(i,r):
+        e=discord.Embed(title="MIRAGE VAULT // "+r["title"],description=r["premise"],color=GOLD)
+        e.add_field(name="INVESTIGATION",value=f"{r['inspected']}/4 exhibits examined",inline=False)
+        buttons=[]
+        for x in r["exhibits"]:
+            e.add_field(name=x["label"],value=x["text"] or "SEALED // inspect this exhibit",inline=False)
+            if x["text"] is None:
+                buttons.append(("Inspect "+chr(65+x["index"]),lambda j,n=x["index"]:inspect.callback(j,r["id"],n)))
+        if r["choices"]:
+            for n,c in enumerate(r["choices"]):
+                e.add_field(name="VERDICT "+chr(65+n),value=c,inline=False)
+                buttons.append(("Verdict "+chr(65+n),lambda j,n=n:verdict.callback(j,r["id"],n)))
+        if r["complete"]:
+            e.add_field(name="VERDICT RECORDED",value=("Supported. " if r["correct"] else "Learning opportunity. ")+r["debrief"],inline=False)
+            e.add_field(name="ARCHIVE SEAL",value=r["seal"],inline=False)
+        buttons.append(("Vault archive",vault.callback))
+        await send(i,embed=e,view=action(i,buttons))
+    @group.command(name="vault",description="Open the solo classified evidence archive")
+    async def vault(i:discord.Interaction):
+        r=await call(i,store.vault_hub)
+        if r is None:return
+        e=discord.Embed(title="NEXUS // MIRAGE VAULT",color=GOLD,
+            description="No crew needed. Inspect the evidence chain, submit your verdict, and discover the case debrief.")
+        buttons=[]
+        for x in r:
+            e.add_field(name=x["title"],value=x["premise"]+f"\n{x['inspected']}/4 exhibits · "+("Resolved" if x["complete"] else "Open"),inline=False)
+            buttons.append(("Open "+x["title"],lambda j,id=x["id"]:dossier.callback(j,id)))
+        buttons.append(("Constellation",constellation.callback))
+        buttons.append(("Crew expeditions",hub.callback))
+        await send(i,embed=e,view=action(i,buttons))
+    @group.command(name="dossier",description="Open or resume one solo mystery")
+    async def dossier(i:discord.Interaction,case:str):
+        r=await call(i,store.vault_open,case)
+        if r is not None:await show_vault(i,r)
+    @group.command(name="inspect",description="Decrypt one classified exhibit")
+    async def inspect(i:discord.Interaction,case:str,exhibit:app_commands.Range[int,0,3]):
+        r=await call(i,store.vault_inspect,case,exhibit)
+        if r is not None:await show_vault(i,r)
+    @group.command(name="verdict",description="Record a final evidence-based verdict")
+    async def verdict(i:discord.Interaction,case:str,answer:app_commands.Range[int,0,2]):
+        r=await call(i,store.vault_answer,case,answer)
+        if r is not None:await show_vault(i,r)
+    @group.command(name="constellation",description="Discover community-wide permanent fictional lore")
+    async def constellation(i:discord.Interaction):
+        r=await call(i,store.constellation)
+        if r is None:return
+        e=discord.Embed(title="SCORPION // THE CONSTELLATION",color=GOLD,
+            description=f"{r['contributors']} current opted-in contributors have completed an investigation. No individual rankings.")
+        for x in r["nodes"]:
+            e.add_field(name=("◆ " if x["unlocked"] else "◇ ")+x["title"],
+                value=x["lore"] if x["unlocked"] else f"Milestone: {x['threshold']} distinct investigators",inline=False)
+        e.set_footer(text="Previously reached lore milestones remain unlocked. No deadlines or scarcity.")
+        await send(i,embed=e,view=action(i,[("Mirage Vault",vault.callback),("Crew expeditions",hub.callback)]))
     return group

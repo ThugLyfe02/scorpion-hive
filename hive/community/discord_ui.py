@@ -15,6 +15,7 @@ def passport_embed(p):
     e.add_field(name="Completed missions",value=str(p["completed"]))
     e.add_field(name="Genesis",value=str(p["genesis"]) if p["genesis"] else "Not assigned")
     e.add_field(name="Achievements",value=" · ".join(p["badges"]) or "Complete your first mission.",inline=False)
+    if p.get("vault_seals"):e.add_field(name="Vault seals",value=" · ".join(p["vault_seals"]),inline=False)
     if p.get("expedition_seals"):e.add_field(name="Expedition seals",value=" · ".join(p["expedition_seals"]),inline=False)
     e.set_footer(text="Educational achievements only · no financial value")
     return e

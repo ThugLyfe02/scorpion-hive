@@ -24,3 +24,6 @@ top-level commands without consolidation and full tree qualification.
 
 ## Linked Terminal
 The same crew state, private clues, locked votes, archives and seals are available through the authenticated member API and linked browser interface. The browser never submits actor IDs or awards seals locally. CI exercises a full three-chapter session across two independent browser contexts, with real SQLite state and simulated Discord membership. Profile erasure and crew reconciliation share one transaction. The live Discord Activity still requires public HTTPS and an actual SDK/client acceptance test.
+
+## Mirage Vault and Constellation
+Three solo evidence-chain mysteries contain four individually inspectable exhibits and one locked verdict. All exhibits must be inspected before a verdict. Completion unlocks a permanent participation seal, even for an incorrect answer, with a factual educational debrief. No repeat XP or score farming. The Constellation combines distinct current opt-in crew or solo completion holders; one member counts once. Historical anonymous lore milestones remain unlocked after erasure; individual completion records cascade with the profile. No scarcity, countdown rewards, public identity disclosure, or wagering. The grouped /expedition command includes vault, dossier, inspect, verdict and constellation. 

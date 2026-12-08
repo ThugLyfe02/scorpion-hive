@@ -23,7 +23,7 @@ class ExpeditionUI(unittest.IsolatedAsyncioTestCase):
             a=i(1);await group.get_command("hub").callback(a)
             kw=a.followup.send.call_args.kwargs
             self.assertTrue(kw["ephemeral"])
-            self.assertEqual(len(kw["view"].children),3)
+            self.assertEqual(len(kw["view"].children),5)
             b=i(2);await kw["view"].children[0].callback(b)
             b.response.send_message.assert_awaited_once();b.followup.send.assert_not_awaited()
             a=i(1);await group.get_command("create").callback(a,"fracture-v1")

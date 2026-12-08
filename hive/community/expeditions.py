@@ -170,6 +170,9 @@ class Expeditions:
             db.execute("""INSERT OR IGNORE INTO expedition_seals(actor,episode,earned)
                 SELECT actor,?,? FROM expedition_moves WHERE code=? AND answer IS NOT NULL
                 GROUP BY actor HAVING COUNT(*)=?""",(r["episode"],self.clock(),code,len(episode.chapters)))
+            self._expedition_completed(db)
+    def _expedition_completed(self,db):
+        pass
     def expedition_vote(self,actor,code,chapter,answer):
         if type(answer) is not int or answer not in range(3):raise ValueError("Invalid choice.")
         with self.tx() as db:
