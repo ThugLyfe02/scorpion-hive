@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createGame,step,level,blocked,advanceSector,LEVELS,TILE,COLS,ROWS,snapshot} from "../src/rift-engine.mjs";
+import {createGame,step,level,blocked,advanceSector,LEVELS,TILE,COLS,ROWS,snapshot,lineClear} from "../src/rift-engine.mjs";
 test("continuous diagonal motion, normalized speed, dash and solid walls",()=>{
  const a=createGame(),b=createGame();const x=a.player.x,y=a.player.y;
  for(let i=0;i<10;i++){step(a,{right:true});step(b,{right:true,down:true})}
@@ -30,4 +30,26 @@ test("damage cooldown, dash immunity, collection, extraction and sector advancem
 test("deterministic replay, no movement after defeat",()=>{
  const a=createGame(),b=createGame();for(let i=0;i<600;i++){const input={right:i%120<60,down:i%90<45,dash:i%100===0};step(a,input);step(b,input)}
  assert.deepEqual(snapshot(a),snapshot(b));a.player.hp=1;a.player.invulnerable=0;a.player.dash=0;a.status="playing";a.player.x=a.drones[0].x;a.player.y=a.drones[0].y;step(a);assert.equal(a.status,"lost");const s=snapshot(a);step(a,{right:true});assert.deepEqual(snapshot(a),s);
+});
+
+test("combat obeys line of sight and cooldown; loadouts preserve sector progression",()=>{
+ const g=createGame(0,"striker"),p=g.player,d=g.drones[0];
+ g.drones=[d];d.x=p.x+40;d.y=p.y;step(g,{attack:true});assert.equal(d.hp,0);assert.equal(g.defeated,1);
+ assert.equal(snapshot(g).pulseReady,false);
+ const h=createGame();h.drones=[{...h.drones[0],x:6.5*TILE,y:2.5*TILE,hp:1}];
+ h.player.x=4.5*TILE;h.player.y=2.5*TILE;
+ assert.equal(lineClear(h.player,h.drones[0],h.map.walls),false);step(h,{attack:true});assert.equal(h.drones[0].hp,1);
+ assert.equal(createGame(0,"aegis").player.hp,4);
+ g.status="won";assert.equal(advanceSector(g).loadout,"striker");
+});
+test("Nemesis shield, telegraph, phase transition and extraction",()=>{
+ const g=createGame(LEVELS-1,"striker");g.drones=[];const b=g.boss;
+ g.player.x=b.x-80;g.player.y=b.y;step(g,{attack:true});assert.equal(b.hp,12);
+ for(const [i,c] of g.map.cores.entries())g.collected.add(i);
+ g.player.pulse=0;step(g,{attack:true});assert.equal(b.hp,11);
+ b.hp=6;b.clock=62;g.player.invulnerable=10000;step(g);assert.equal(b.phase,2);assert.ok(b.telegraph>0);
+ b.clock=104;step(g);assert.equal(g.bolts.length,12);
+ g.player.x=g.map.exit.x;g.player.y=g.map.exit.y;step(g);assert.equal(g.status,"playing");
+ g.player.x=b.x-80;g.player.y=b.y;b.hp=1;g.player.pulse=0;step(g,{attack:true});assert.equal(b.hp,0);assert.equal(g.bolts.length,0);
+ g.player.x=g.map.exit.x;g.player.y=g.map.exit.y;step(g);assert.equal(g.status,"won");
 });
