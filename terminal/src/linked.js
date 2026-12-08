@@ -2,11 +2,13 @@
 export function initLinked(){
  const el=id=>document.getElementById(id);
  const content=el("member-content"),state=el("linked-state");
- let session=null, busy=false;
+ let session=null, busy=false, liveRoom=null, lastRoom=null;
+ const pollMs=15000;
+ function stopLive(){liveRoom=null;lastRoom=null;}
  const make=(tag,text,klass)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(klass)n.className=klass;return n};
  function action(text,fn){const b=make("button",text);b.type="button";b.addEventListener("click",()=>run(fn));return b}
  function clear(){
-  session=null;el("pair-form").hidden=false;el("member-actions").hidden=true;
+  stopLive();session=null;el("pair-form").hidden=false;el("member-actions").hidden=true;
   content.replaceChildren();el("pair-code").value="";
  }
  async function api(name,body={}){
@@ -46,13 +48,21 @@ export function initLinked(){
   })));
  }
  async function showRoom(r){
+  if(liveRoom&&liveRoom!==r.code)stopLive();
+  if(r.closed||r.expired)stopLive();
+  lastRoom=JSON.stringify(r);
   heading(r.title);content.append(make("p",r.role,"eyebrow"),make("p",r.clue),make("p",r.votes+"/"+r.participants+" decisions recorded"));
   if(r.closed){r.choices.forEach((choice,n)=>content.append(make("p",choice+" · "+r.tally[n]+" votes")));content.append(make("p",r.debrief))}
   else if(!r.voted&&!r.expired)r.choices.forEach((choice,n)=>content.append(action(choice,async()=>showRoom(await api("vote",{code:r.code,answer:n})))));
   else content.append(make("p",r.expired?"Voting deadline reached. Await operator debrief.":"Your decision is locked. Refresh to see shared progress."));
   content.append(action("Refresh shared room",async()=>showRoom(await api("room",{code:r.code}))),action("Open rooms",rooms));
+  if(!r.closed&&!r.expired)content.append(action(liveRoom===r.code?"Disable room auto-refresh":"Enable room auto-refresh",async()=>{
+   if(liveRoom===r.code)stopLive();else liveRoom=r.code;
+   await showRoom(r);
+  }));
  }
  async function rooms(){
+  stopLive();
   const data=await api("rooms");heading("War Room");
   content.append(make("p","A cooperative fictional crisis. Each analyst receives a different clue; share voluntarily in Discord before deciding."));
   for(const r of data.rooms)content.append(action(r.title+" · "+r.code,async()=>showRoom(await api("join",{code:r.code}))));
@@ -73,8 +83,50 @@ export function initLinked(){
   for(const r of data.events){const item=make("article",undefined,"lineage");item.append(make("small",new Date(r.starts*1000).toLocaleString()),make("h3",r.title),make("p",r.agenda));content.append(item)}
   if(!data.events.length)content.append(make("p","No upcoming founder discussions have been published."));
  }
- const handlers={passport,mission,rooms,atlas,events};
- document.querySelectorAll("[data-member]").forEach(b=>b.addEventListener("click",()=>run(handlers[b.dataset.member])));
+ async function transfer(){
+  const {question:q}=await api("transfer");heading("Official knowledge transfer");
+  if(!q){content.append(make("p","No new assessment unlocked. Complete foundational missions first."));return}
+  content.append(make("span",q.topic,"eyebrow"),make("p",q.prompt));
+  q.choices.forEach((choice,n)=>content.append(action(choice,async()=>{
+   const r=await api("transfer-answer",{question:q.id,answer:n});
+   heading("Transfer debrief");content.append(make("p",r.correct?"Correct":"Learning opportunity","verdict"),make("p",r.explanation),
+    make("p","Server-recorded assessment · no additional XP.","fine"),action("Next transfer",transfer),action("Refresh passport",passport));
+  })));
+ }
+ async function lab(){
+  const {lessons}=await api("lessons");heading("Research lab");
+  content.append(make("p","Human-reviewed, consented lessons; retired or withdrawn sources disappear."));
+  for(const item of lessons)content.append(action(item.title+(item.completed?" · completed":""),async()=>lesson(item.id)));
+  if(!lessons.length)content.append(make("p","No active community lessons yet."));
+ }
+ async function lesson(id){
+  const {lesson:l}=await api("lesson",{lesson:id});heading(l.title);content.append(make("p",l.prompt));
+  l.choices.forEach((choice,n)=>content.append(action(choice,async()=>{
+   const r=await api("lesson-answer",{lesson:id,answer:n});
+   heading("Research debrief");content.append(make("p",r.correct?"Correct":"Learning opportunity","verdict"),make("p",r.explanation),action("Back to research lab",lab));
+  })));
+ }
+ async function progress(){
+  const {progress:p}=await api("progress");heading("Collective progress");
+  const grid=make("div",undefined,"metric-grid");
+  for(const [label,value] of [["Contributors",p.contributors],["Completed missions",p.completed],["Catalog covered",p.covered+"/"+p.catalog_size],["Shared milestone",p.completed+"/"+p.goal]]){
+   const box=make("div",undefined,"metric");box.append(make("small",label),make("strong",String(value)));grid.append(box);
+  }
+  content.append(grid,make("p","Observed opt-in activity, not membership, individual rank or investment performance.","fine"));
+ }
+ const handlers={passport,mission,rooms,atlas,events,transfer,lab,progress};
+ // One opt-in room, no background-tab or hidden-panel polling; every request is
+ // authenticated by the existing membership check. Busy user actions take priority.
+ setInterval(()=>{
+  if(!session||!liveRoom||busy||document.hidden||el("panel-linked").hidden)return;
+  const code=liveRoom;
+  run(async()=>{
+   const r=await api("room",{code});
+   if(liveRoom===code&&!el("panel-linked").hidden&&JSON.stringify(r)!==lastRoom)await showRoom(r);
+  });
+ },pollMs);
+ document.querySelectorAll("[data-panel]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.panel!=="linked")stopLive()}));
+ document.querySelectorAll("[data-member]").forEach(b=>b.addEventListener("click",()=>{stopLive();run(handlers[b.dataset.member])}));
  el("pair-form").addEventListener("submit",e=>{e.preventDefault();run(async()=>{
   const code=el("pair-code").value.trim();el("pair-code").value="";
   const data=await api("pair",{code});session=data.session;el("pair-form").hidden=true;el("member-actions").hidden=false;await passport();

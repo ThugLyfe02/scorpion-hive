@@ -43,3 +43,21 @@ class TerminalTests(unittest.IsolatedAsyncioTestCase):
     async def test_unpaired(self):
         self.assertEqual((await self.request("mission")).status,401)
         self.assertEqual((await self.request("pair",{"code":"guess"})).status,401)
+
+    async def test_extended_member_actions_and_identity(self):
+        t=await self.pair("a")
+        self.assertIsNone((await (await self.request("transfer",{},t)).json())["question"])
+        self.s.submit("a","risk-001-v1",1)
+        q=(await (await self.request("transfer",{"actor":"b"},t)).json())["question"]
+        self.assertEqual(q["id"],"transfer-risk-v1")
+        self.assertNotIn("answer",q)
+        r=await self.request("transfer-answer",{"actor":"b","question":q["id"],"answer":1},t)
+        self.assertEqual(r.status,200)
+        self.assertTrue((await r.json())["correct"])
+        self.assertEqual(self.s.dna("a")["risk"]["transfer_correct"],1)
+        self.assertEqual(self.s.dna("b"),{})
+        self.assertEqual((await (await self.request("lessons",{},t)).json())["lessons"],[])
+        self.assertEqual((await self.request("lesson",{"lesson":True},t)).status,400)
+        self.assertEqual((await self.request("lesson-answer",{"lesson":999,"answer":1},t)).status,400)
+        self.assertEqual((await (await self.request("progress",{},t)).json())["progress"]["completed"],1)
+        self.assertEqual((await self.request("release-approve",{},t)).status,404)

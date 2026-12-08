@@ -4,7 +4,7 @@ This is a bounded recovery tool, not a live rollback daemon. Never run a second
 gateway with the same Discord credential. Commands below use the existing
 Scorpion profile and preserve its named volume. First verify the current
 deployment; note the old commit SHA and image ID locally (no token output).
-Do not pull/rebuild until the checkpoint and rehearsal pass.
+Fetch and select the reviewed candidate source while leaving the old container running; the new recovery CLI is in that source. Record the old image ID and retain a local image tag before building the candidate. Do not replace the running gateway until the checkpoint and rehearsal pass.
 
     docker compose -f compose.yaml -f compose.scorpion.yaml stop hive
     docker compose -f compose.yaml -f compose.scorpion.yaml run --rm --no-deps --build hive python -m hive.recovery checkpoint --label before-v6 --writers-stopped

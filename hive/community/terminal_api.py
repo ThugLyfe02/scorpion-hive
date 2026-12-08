@@ -47,7 +47,7 @@ def app_for(store,static_root,check_member):
                 if not isinstance(body,dict):return await error("Invalid request.",400)
             except (ValueError,web.HTTPException):return await error("Invalid request.",400)
             action=request.match_info["action"]
-            if action not in {"pair","passport","mission","answer","rooms","join","room","vote","atlas","events","logout"}:
+            if action not in {"pair","passport","mission","answer","rooms","join","room","vote","atlas","events","progress","transfer","transfer-answer","lessons","lesson","lesson-answer","logout"}:
                 return await error("Unknown member action.",404)
             if action=="pair":
                 try:
@@ -84,6 +84,21 @@ def app_for(store,static_root,check_member):
                     result={"findings":await asyncio.to_thread(store.atlas)}
                 elif action=="events":
                     result={"events":await asyncio.to_thread(store.founder_events)}
+                elif action=="progress":
+                    result={"progress":await asyncio.to_thread(store.community_progress)}
+                elif action=="transfer":
+                    result={"question":await asyncio.to_thread(store.transfer_next,actor)}
+                elif action=="transfer-answer":
+                    result=await asyncio.to_thread(store.transfer_answer,actor,body.get("question"),body.get("answer"))
+                elif action=="lessons":
+                    result={"lessons":await asyncio.to_thread(store.lessons,actor)}
+                elif action in ("lesson","lesson-answer"):
+                    lesson=body.get("lesson")
+                    if type(lesson) is not int or not 1<=lesson<=2**31-1:raise ValueError("Invalid lesson.")
+                    if action=="lesson":
+                        result={"lesson":await asyncio.to_thread(store.play_lesson,actor,lesson)}
+                    else:
+                        result=await asyncio.to_thread(store.answer_lesson,actor,lesson,body.get("answer"))
                 elif action=="logout":
                     await asyncio.to_thread(store.revoke_terminal,actor)
                     result={"revoked":True}

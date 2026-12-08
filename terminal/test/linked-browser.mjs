@@ -34,6 +34,14 @@ try{
  await p1.getByRole("heading",{name:"Official Research Passport"}).waitFor();
  assert.match(await p1.locator("#member-content").textContent(),/Educational XP100/);
  assert.match(await p2.locator("#member-content").textContent(),/Educational XP0/);
+ await p1.getByRole("button",{name:"Official transfer",exact:true}).click();
+ await p1.getByRole("heading",{name:"Official knowledge transfer"}).waitFor();
+ await p1.locator("#member-content button").first().click();
+ await p1.getByRole("heading",{name:"Transfer debrief"}).waitFor();
+ await p1.getByRole("button",{name:"Collective progress",exact:true}).click();
+ await p1.getByRole("heading",{name:"Collective progress"}).waitFor();
+ await p1.getByRole("button",{name:"Research lab",exact:true}).click();
+ await p1.getByText("No active community lessons yet.").waitFor();
  for(const p of pages){
   await p.getByRole("button",{name:"War rooms"}).click();
   await p.getByRole("button",{name:/Qualification exercise/}).click();
@@ -41,6 +49,10 @@ try{
  }
  assert.match(await p1.locator("#member-content").textContent(),/Liquidity analyst/);
  assert.match(await p2.locator("#member-content").textContent(),/Evidence analyst/);
+ await p1.getByRole("button",{name:"Enable room auto-refresh"}).click();
+ await p1.getByRole("button",{name:"Disable room auto-refresh"}).waitFor();
+ await p1.getByRole("button",{name:"Disable room auto-refresh"}).click();
+ await p1.getByRole("button",{name:"Enable room auto-refresh"}).waitFor();
  await p1.getByRole("button",{name:/Verify the source/}).click();
  await p1.getByText("1/2 decisions recorded",{exact:true}).waitFor();
  await p2.getByRole("button",{name:"Refresh shared room"}).click();
