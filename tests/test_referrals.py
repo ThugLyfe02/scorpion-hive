@@ -85,3 +85,15 @@ class ReferralsTest(unittest.TestCase):
         self.assertEqual(s.referral_candidates("sponsor"),[])
         s.referral_withdraw("b")
         self.assertEqual(s.referral_status("sponsor")["pending"],0)
+
+    def test_durable_refresh_rate_and_rotation(self):
+        for a in ("a","b","c","d","e","f"):
+            self.claim(a);self.s.submit(a,"risk-001-v1",1)
+        self.now+=DAY
+        first=self.s.referral_reserve_refresh("sponsor")
+        self.assertEqual(len(first),5)
+        with self.assertRaises(ValueError):Research(self.path,lambda:self.now).referral_reserve_refresh("sponsor")
+        self.now+=60
+        second=self.s.referral_reserve_refresh("sponsor")
+        self.assertEqual(len(second),5)
+        self.assertEqual(len(set(first)|set(second)),6)

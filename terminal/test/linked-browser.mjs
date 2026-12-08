@@ -253,6 +253,16 @@ try{
  await p1.screenshot({path:"browser-evidence/signal-relay.png",fullPage:true});
  await p1.getByRole("button",{name:"Passport & DNA",exact:true}).click();
  await p1.getByText("Relay Architect",{exact:true}).waitFor();
+ await p2.getByRole("button",{name:"TRIAD · Invite 3",exact:true}).click();
+ await p2.getByRole("heading",{name:"TRIAD // NETWORK ARCHITECT",exact:true}).waitFor();
+ assert.equal(await p2.getByRole("button",{name:"Open TRIAD dossier",exact:true}).count(),0);
+ await p1.getByRole("button",{name:"TRIAD · Invite 3",exact:true}).click();
+ await p1.getByRole("button",{name:"Open TRIAD dossier",exact:true}).click();
+ for(const choice of ["One underlying source, not three independent confirmations","Offer one relevant starting experience and let them explore","Respect the choice and leave participation voluntary"]){
+  await p1.getByRole("button",{name:choice,exact:true}).click();
+ }
+ await p1.getByText("3/3 supported decisions",{exact:true}).waitFor();
+ await p1.screenshot({path:"browser-evidence/triad-dossier.png",fullPage:true});
  await p1.getByRole("button",{name:"Disconnect"}).click();
  await p1.getByRole("button",{name:"Connect member session"}).waitFor();
  await p1.getByLabel("Private pairing code from /terminal-link").fill(a);

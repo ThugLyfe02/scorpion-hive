@@ -48,7 +48,7 @@ def register_referrals(group,guild,store):
             e.add_field(name="NETWORK ARCHITECT // UNLOCKED",value="Permanent Passport seal and the three-part TRIAD bonus dossier. Your earned award remains even if a friend later withdraws attribution.",inline=False)
         else:
             e.add_field(name="YOUR NEXT MILESTONE",value=f"{r['remaining']} more qualified friend(s) to unlock Network Architect and the TRIAD dossier.",inline=False)
-        e.add_field(name="THE ARCHITECTS",value=f"{r['architects']} current members have earned the distinction. Every member can qualify; no limited spots.",inline=False)
+        e.add_field(name="THE ARCHITECTS",value=f"{r['architects']} enrolled profiles have earned the distinction. Every member can qualify; no limited spots.",inline=False)
         e.add_field(name="HOW IT WORKS",value="Share your code and a valid server invite privately with interested friends. They join after code creation, opt into NEXUS, credit your code within 7 days, complete one official mission, then confirm after 24 hours or let your inviter refresh qualification (within 30 days of joining). Account must be at least 7 days old at join.",inline=False)
         if r["code"]:
             e.add_field(name="YOUR PERSONAL CODE",value=r["code"],inline=False)
@@ -80,7 +80,7 @@ def register_referrals(group,guild,store):
         try:
             membership(i,guild.id)
             actor=str(i.user.id)
-            candidates=await asyncio.to_thread(store.referral_candidates,actor)
+            candidates=await asyncio.to_thread(store.referral_reserve_refresh,actor)
         except ValueError as e:return await send(i,str(e))
         # Only exact IDs from consented local rows; no bulk member enumeration.
         # Sequential bounded fetches avoid flooding Discord; failures grant nothing.

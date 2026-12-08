@@ -365,7 +365,7 @@ export function initLinked(){
   const track=make("div",undefined,"expedition-track");
   for(let i=0;i<3;i++)track.append(make("span",i<Math.min(3,r.qualified)||r.award?"◆":"◇",i<Math.min(3,r.qualified)||r.award?"done":""));
   content.append(track,make("p",r.qualified+" qualified · "+r.pending+" pending","verdict"),
-    make("p",r.architects+" current members have earned Network Architect. Every member can qualify."));
+    make("p",r.architects+" enrolled profiles have earned Network Architect. Every member can qualify."));
   if(r.code)content.append(make("p","Your attribution code: "+r.code));
   if(r.own_status)content.append(make("p","Your invitation attribution: "+r.own_status));
   if(r.award){

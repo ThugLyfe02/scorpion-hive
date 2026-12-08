@@ -24,6 +24,8 @@ async def main():
         # Seed the second graduate only; browser one earns all six checkpoints
         # and evaluates its own generated locks through real member API calls.
         with s.tx() as db:db.execute("INSERT INTO odyssey_seals VALUES(?,?,?)",("b","odyssey-v1",1))
+        # Seed a historical award to isolate bonus browser rendering from referral qualification.
+        with s.tx() as db:db.execute("INSERT INTO referral_awards VALUES(?,?)",("a",s.clock()))
         async def member(actor):return actor in ("a","b")
         runner=await start_terminal(s,Path("terminal/dist"),member,"127.0.0.1",0)
         try:

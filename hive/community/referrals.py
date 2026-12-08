@@ -39,6 +39,12 @@ class Referrals:
             CREATE INDEX IF NOT EXISTS referral_sponsor ON referral_claims(sponsor,qualified);
             CREATE TABLE IF NOT EXISTS referral_withdrawals(
               invitee TEXT PRIMARY KEY REFERENCES profiles(actor) ON DELETE CASCADE);
+            CREATE TABLE IF NOT EXISTS referral_refreshes(
+              sponsor TEXT PRIMARY KEY REFERENCES profiles(actor) ON DELETE CASCADE,
+              checked REAL NOT NULL);
+            CREATE TABLE IF NOT EXISTS referral_checks(
+              invitee TEXT PRIMARY KEY REFERENCES referral_claims(invitee) ON DELETE CASCADE,
+              checked REAL NOT NULL);
             CREATE TABLE IF NOT EXISTS referral_awards(
               actor TEXT PRIMARY KEY REFERENCES profiles(actor) ON DELETE CASCADE,
               earned REAL NOT NULL);
@@ -107,6 +113,20 @@ class Referrals:
                 WHERE c.sponsor=? AND c.qualified IS NULL AND c.joined+?<=? AND c.joined+?>?
                 AND EXISTS(SELECT 1 FROM attempts a WHERE a.actor=c.invitee AND a.occurred>=c.joined)
                 ORDER BY c.claimed,c.invitee LIMIT 5""",(sponsor,DAY,now,30*DAY,now))]
+    def referral_reserve_refresh(self,sponsor):
+        """One durable refresh per minute; rotate unresolved members fairly."""
+        with self.tx() as db:
+            self._profile(db,sponsor);now=self.clock()
+            old=db.execute("SELECT checked FROM referral_refreshes WHERE sponsor=?",(sponsor,)).fetchone()
+            if old and now-old[0]<60:raise ValueError("Refresh is available once per minute.")
+            candidates=[r[0] for r in db.execute("""SELECT c.invitee FROM referral_claims c
+                LEFT JOIN referral_checks v ON v.invitee=c.invitee
+                WHERE c.sponsor=? AND c.qualified IS NULL AND c.joined+?<=? AND c.joined+?>?
+                AND EXISTS(SELECT 1 FROM attempts a WHERE a.actor=c.invitee AND a.occurred>=c.joined)
+                ORDER BY COALESCE(v.checked,0),c.claimed,c.invitee LIMIT 5""",(sponsor,DAY,now,30*DAY,now))]
+            db.execute("INSERT INTO referral_refreshes VALUES(?,?) ON CONFLICT(sponsor) DO UPDATE SET checked=excluded.checked",(sponsor,now))
+            db.executemany("INSERT INTO referral_checks VALUES(?,?) ON CONFLICT(invitee) DO UPDATE SET checked=excluded.checked",[(a,now) for a in candidates])
+            return candidates
     def referral_activate(self,actor,joined,created,expected_sponsor=None):
         with self.tx() as db:
             self._profile(db,actor);now=self.clock()
