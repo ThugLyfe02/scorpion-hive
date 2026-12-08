@@ -49,3 +49,10 @@ jobs:
           name: hive-failure-revision-evidence
           path: hive-revision.json
           retention-days: 14
+      - run: python -m hive.puzzle_qualification > hive-puzzle-qualification.json
+      - run: cat hive-puzzle-qualification.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hive-puzzle-qualification-evidence
+          path: hive-puzzle-qualification.json
+          retention-days: 14

@@ -31,3 +31,5 @@ not live Discord activity. All gameplay uses no external provider or paid
 hosting. No change to live Mac, token, or Activity configuration.
 
 ANTIBODY Recovery Lab presents a single new variant of any missed numeric concept. The original answer and result stay immutable. Second attempts persist independently, are never used to overwrite initial performance or mint XP, and provide descriptive learning evidence only. Erasure removes both records. This is a feedback-and-transfer exercise, not a validated mastery score.
+
+Qualification adds independent reference arithmetic reconstructed from displayed prompts and clues, deterministic replay, variant diversity, and an additive-schema preservation test using representative XI records with only XII tables removed. CI generates a 512-seed-per-family report across nine puzzle families (4,608 checks). This is not a full historical migration rehearsal or actual Mac restoration test. 
