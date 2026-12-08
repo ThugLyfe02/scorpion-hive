@@ -1,0 +1,25 @@
+# AFTER DARK / OVERDRIVE
+
+RIFT adds three vessel loadouts (Phantom speed, Aegis integrity, Nemesis fast pulse),
+hunting drones with line-of-sight sensing, bounded cooldown-based pulse combat,
+and a fourth Nemesis Core sector. Recover cores to disable the boss shield.
+The boss has two phases, visible telegraphs and radial projectile bursts.
+Extraction requires cores and boss defeat. Original three sectors remain.
+
+Original procedural 2D Canvas visuals: sector palettes, beveled walls, animated
+crystals, illumination gradients, ship trails, pulse rings, particle effects,
+mini-map and high-DPI rendering capped at 2x. Reduced-motion preference reduces
+decorative animation. WASD/arrows, F/J pulse, Space/Shift dash or held touch
+controls. Loadout changes require explicit sector restart.
+
+GRAVITY ZERO is a distinct real-time two-lap flight time trial with two tracks,
+momentum, drag, braking, regenerating boost, ordered checkpoints, boundary
+impacts and penalties. A completed eligible session best becomes a translucent
+ghost. The record is local to the page session, bounded to 3,600 samples, and
+not an official achievement. No backend scoring, multiplayer or online ranking.
+
+Both games pause on tab/focus loss or navigation, have deterministic fixed-step
+simulation and unit/browser coverage. No added dependencies, external assets,
+model calls, or paid infrastructure. Real Discord embedded Activity and mobile
+hardware acceptance remain separate deployment work. No claim of 3D, real
+physics fidelity, measured frame rate or community engagement improvement.
