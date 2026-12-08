@@ -57,3 +57,32 @@ def register_research(tree,guild,operators,store,grok=None):
         if not grok:return await send(i,"Grok integration disabled.")
         ok,r=await call(i,grok.arena_result,str(i.user.id),mission)
         if ok:await arena_display(i,r)
+
+
+    async def council_display(i,r):
+        e=discord.Embed(title="SYNAPSE // BLIND COUNCIL",color=0xD4AF37,
+            description="Two separately prompted roles on the same fixed educational problem. Same model, not independent corroboration.")
+        for row in r["roles"]:
+            value=row["state"]
+            if row["correct"] is not None:
+                value=("Correct" if row["correct"] else "Incorrect")+f" · self-reported confidence {row['confidence']}% · {row['elapsed_ms']} ms"
+            e.add_field(name=row["role"].upper(),value=value,inline=False)
+        e.add_field(name="Your first response",value="Correct" if r["human_correct"] else "Incorrect")
+        e.add_field(name="Role agreement",value="Unavailable" if r["agreement"] is None else "Agree" if r["agreement"] else "Disagree")
+        e.set_footer(text="Confidence is not calibrated · no live market inference")
+        await i.followup.send(embed=e,ephemeral=True,allowed_mentions=discord.AllowedMentions.none())
+
+    @tree.command(name="synapse-council",description="Compare two blind Grok role judgments on a completed lesson",guild=guild)
+    async def council(i:discord.Interaction,mission:str,consent:bool=False):
+        if not await begin(i):return
+        if not grok:return await send(i,"Grok integration disabled. No role judgments generated.")
+        if not consent:return await send(i,"Two fixed educational prompts sent to xAI. No member identity, answer or answer key sent. Run with consent:true; consumes two requests; no rerolls.")
+        ok,r=await call(i,grok.council,str(i.user.id),mission)
+        if ok:await council_display(i,r)
+
+    @tree.command(name="synapse-result",description="Inspect stored council judgments without another provider request",guild=guild)
+    async def council_result(i:discord.Interaction,mission:str):
+        if not await begin(i):return
+        if not grok:return await send(i,"Grok integration disabled.")
+        ok,r=await call(i,grok.council_result,str(i.user.id),mission)
+        if ok:await council_display(i,r)

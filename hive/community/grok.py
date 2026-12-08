@@ -37,7 +37,16 @@ class Grok:
               answer INTEGER CHECK(answer BETWEEN 0 AND 2), occurred REAL NOT NULL,
               PRIMARY KEY(actor,mission,model))""")
 
-    def _reserve(self,actor,mission,count,arena=False):
+            db.execute("""CREATE TABLE IF NOT EXISTS ai_council(
+              actor TEXT REFERENCES profiles(actor) ON DELETE CASCADE, mission TEXT, model TEXT,
+              role TEXT NOT NULL CHECK(role IN('oracle','nemesis')),
+              state TEXT NOT NULL CHECK(state IN('requested','completed','unavailable')),
+              answer INTEGER CHECK(answer BETWEEN 0 AND 2),
+              confidence INTEGER CHECK(confidence BETWEEN 0 AND 100),
+              elapsed_ms INTEGER, occurred REAL NOT NULL,
+              PRIMARY KEY(actor,mission,model,role))""")
+
+    def _reserve(self,actor,mission,count,arena=False,council=False):
         m=BY_ID.get(mission)
         if not m:raise ValueError("Choose a supported catalog mission.")
         day=int(self.clock()//86400)
@@ -47,6 +56,8 @@ class Grok:
                 raise ValueError("Complete this mission before requesting AI commentary.")
             if arena and db.execute("SELECT 1 FROM ai_arena WHERE actor=? AND mission=? AND model=?",(actor,mission,self.model)).fetchone():
                 raise ValueError("This model comparison is already recorded or pending; no repeat inference.")
+            if council and db.execute("SELECT 1 FROM ai_council WHERE actor=? AND mission=? AND model=?",(actor,mission,self.model)).fetchone():
+                raise ValueError("Council already requested; no repeat inference.")
             total=db.execute("SELECT count FROM ai_quota WHERE day=?",(day,)).fetchone()
             user=db.execute("SELECT count FROM ai_member_quota WHERE actor=? AND day=?",(actor,day)).fetchone()
             if (total[0] if total else 0)+count>self.limit or (user[0] if user else 0)+count>2:raise ValueError("Daily AI request quota reached.")
@@ -54,6 +65,9 @@ class Grok:
             db.execute("INSERT INTO ai_member_quota VALUES(?,?,?) ON CONFLICT(actor,day) DO UPDATE SET count=count+excluded.count",(actor,day,count))
             if arena:
                 db.execute("INSERT INTO ai_arena VALUES(?,?,?,'requested',NULL,?)",(actor,mission,self.model,self.clock()))
+            if council:
+                db.executemany("INSERT INTO ai_council(actor,mission,model,role,state,occurred) VALUES(?,?,?,?,'requested',?)",
+                    [(actor,mission,self.model,role,self.clock()) for role in ("oracle","nemesis")])
         return m
 
     def explain(self,actor,role,mission):
@@ -118,3 +132,54 @@ class Grok:
             if not r or not a:raise ValueError("No comparison recorded.")
             return {"model":self.model,"state":r["state"],"human_correct":a[0]==m.answer,
                     "model_correct":None if r["answer"] is None else r["answer"]==m.answer}
+
+    def council(self,actor,mission):
+        """Two separate, blinded structured judgments; shared provider, not independent models.
+
+        The global and member quotas are reserved atomically before either request.
+        Persist each result immediately. Interrupted requests remain requested and
+        never auto-retry. No member answers, answer keys, identity or tools sent.
+        """
+        m=self._reserve(actor,mission,2,council=True)
+        for role,instruction in (
+            ("oracle","Evaluate the educational problem and select the best supported choice."),
+            ("nemesis","Look for counterexamples and hidden assumptions before selecting a choice.")):
+            start=time.monotonic()
+            payload={"model":self.model,"store":False,"max_output_tokens":450,
+                "input":[{"role":"system","content":instruction+
+                    ' Return only JSON with exactly two integer fields: {"answer":0,"confidence":70}. Answer must be 0, 1, or 2; confidence 0 to 100. No other text.'},
+                    {"role":"user","content":m.prompt+"\n"+"\n".join(f"{i}: {c}" for i,c in enumerate(m.choices))}]}
+            answer=confidence=None
+            try:
+                data=self.send(self.key,payload)
+                if data.get("status")!="completed":raise ValueError("Incomplete.")
+                text="".join(c["text"] for item in data.get("output",[]) if item.get("type")=="message"
+                    for c in item.get("content",[]) if c.get("type")=="output_text" and isinstance(c.get("text"),str))
+                obj=json.loads(text)
+                if set(obj)!={"answer","confidence"} or type(obj["answer"]) is not int or obj["answer"] not in range(3) or type(obj["confidence"]) is not int or not 0<=obj["confidence"]<=100:
+                    raise ValueError("Invalid structured judgment.")
+                answer,confidence=obj["answer"],obj["confidence"]
+            except Exception:
+                pass
+            with self.store.tx() as db:
+                changed=db.execute("""UPDATE ai_council SET state=?,answer=?,confidence=?,elapsed_ms=?
+                    WHERE actor=? AND mission=? AND model=? AND role=? AND state='requested'""",
+                    ("completed" if answer is not None else "unavailable",answer,confidence,
+                    round((time.monotonic()-start)*1000),actor,mission,self.model,role)).rowcount
+                if not changed:raise ValueError("Council record no longer exists.")
+        return self.council_result(actor,mission)
+
+    def council_result(self,actor,mission):
+        m=BY_ID.get(mission)
+        if not m:raise ValueError("Unknown mission.")
+        with self.store.tx() as db:
+            self.store._profile(db,actor)
+            rows=db.execute("SELECT role,state,answer,confidence,elapsed_ms FROM ai_council WHERE actor=? AND mission=? AND model=? ORDER BY role",
+                (actor,mission,self.model)).fetchall()
+            human=db.execute("SELECT answer FROM attempts WHERE actor=? AND mission=?",(actor,mission)).fetchone()
+        if not rows or not human:raise ValueError("No council recorded.")
+        result=[{**dict(r),"correct":None if r["answer"] is None else r["answer"]==m.answer} for r in rows]
+        both=len(result)==2 and all(r["state"]=="completed" for r in result)
+        return {"model":self.model,"mission":mission,"human_correct":human[0]==m.answer,
+            "roles":result,"agreement":result[0]["answer"]==result[1]["answer"] if both else None,
+            "qualification":"same provider, two prompts, one fixed educational question; not independent agents or investment advice"}
