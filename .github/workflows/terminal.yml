@@ -26,6 +26,12 @@ jobs:
           name: hyperion-game-engine-evidence
           path: terminal/game-engine-benchmark.json
           retention-days: 14
+      - run: node test/nemesis-arena.mjs > nemesis-arena.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nemesis-matched-pilot-evidence
+          path: terminal/nemesis-arena.json
+          retention-days: 14
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser

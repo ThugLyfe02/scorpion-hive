@@ -1,7 +1,9 @@
+import {direction} from "./genesis-engine.mjs";
+import {nextTier,DIRECTOR_POLICIES} from "./nemesis.mjs";
 // Deterministic local survival game. No server-side rewards or provider access.
 export const STEP=1/60,W=800,H=520,MAX_WAVES=6;
 export const UPGRADES=Object.freeze({rapid:"Rapid pulse",reach:"Extended field",armor:"Repair + armor"});
-export const DIRECTOR_MODES=Object.freeze(["standard","adaptive"]);
+export const DIRECTOR_MODES=Object.freeze(["standard","adaptive","guardian","challenger"]);
 export function createSwarm(mode="standard"){if(!DIRECTOR_MODES.includes(mode))throw Error("Unknown director mode");return {mode,tier:1,history:[],waveStartHp:5,waveStartTick:0,x:W/2,y:H/2,hp:5,maxHp:5,wave:1,ticks:0,waveTick:0,spawned:0,id:0,enemies:[],shots:[],effects:[],kills:0,charge:0,interval:38,range:135,invulnerable:0,status:"playing",upgrades:[]}}
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 function effect(g,x,y,kind){if(g.effects.length<80)g.effects.push({x,y,kind,life:24})}
@@ -21,9 +23,8 @@ function hurt(g){if(g.invulnerable||g.status!=="playing")return;g.hp--;g.invulne
 export function swarmStep(g,input={}){
  if(g.status!=="playing")return g;
  g.ticks++;g.waveTick++;g.charge=Math.max(0,g.charge-1);g.invulnerable=Math.max(0,g.invulnerable-1);g.effects=g.effects.filter(f=>--f.life>0);
- let dx=Number(Boolean(input.right))-Number(Boolean(input.left)),dy=Number(Boolean(input.down))-Number(Boolean(input.up)),mag=Math.hypot(dx,dy);
- if(mag){dx/=mag;dy/=mag}g.x=clamp(g.x+dx*210*STEP,14,W-14);g.y=clamp(g.y+dy*210*STEP,14,H-14);
- const tier=g.mode==="adaptive"?g.tier:1,count=4+g.wave*2+(tier-1)*2;if(g.spawned<count&&g.waveTick%Math.max(32,75-g.wave*5-(tier-1)*8)===1)spawn(g);
+ const [dx,dy]=direction(input);g.x=clamp(g.x+dx*210*STEP,14,W-14);g.y=clamp(g.y+dy*210*STEP,14,H-14);
+ const tier=g.mode!=="standard"?g.tier:1,count=4+g.wave*2+(tier-1)*2;if(g.spawned<count&&g.waveTick%Math.max(32,75-g.wave*5-(tier-1)*8)===1)spawn(g);
  if(input.attack&&!g.charge){
   g.charge=g.interval;effect(g,g.x,g.y,"pulse");
   for(const e of g.enemies)if(distance(e,g)<g.range+e.r){e.hp--;if(!e.hp){g.kills++;effect(g,e.x,e.y,"kill")}}
@@ -37,10 +38,10 @@ export function swarmStep(g,input={}){
  }
  const shots=[];for(const b of g.shots){b.x+=b.dx*STEP;b.y+=b.dy*STEP;b.life--;if(distance(b,g)<17){hurt(g);continue}if(b.life>0&&b.x>=0&&b.x<=W&&b.y>=0&&b.y<=H)shots.push(b)}g.shots=shots;
  if(g.status==="playing"&&g.spawned===count&&!g.enemies.length){g.status=g.wave===MAX_WAVES?"won":"upgrade";g.shots=[];
-  if(g.mode==="adaptive"){
+  if(g.mode!=="standard"){
    const damage=Math.max(0,g.waveStartHp-g.hp),elapsed=g.ticks-g.waveStartTick;
-   const next=damage>=2?Math.max(0,g.tier-1):damage===0&&elapsed<2400?Math.min(2,g.tier+1):g.tier;
-   g.history.push({wave:g.wave,from:g.tier,to:next,damage,elapsed});g.tier=next;
+   const next=nextTier(g.mode,g.tier,damage,elapsed);
+   g.history.push({wave:g.wave,from:g.tier,to:next,damage,elapsed,policy:DIRECTOR_POLICIES[g.mode].version});g.tier=next;
   }
  }return g;
 }

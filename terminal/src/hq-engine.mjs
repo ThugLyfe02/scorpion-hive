@@ -1,3 +1,4 @@
+import {direction,circleRect,slide} from "./genesis-engine.mjs";
 // GENESIS HQ: local explorable campus, separate from authenticated member state.
 export const WIDTH=1280,HEIGHT=800,STEP=1/60,RADIUS=13;
 export const PORTALS=Object.freeze([
@@ -18,15 +19,13 @@ export const ARMOR=Object.freeze(["standard","heavy","recon"]),AURAS=Object.free
 export function customize(h,armor,aura){if(!ARMOR.includes(armor)||!AURAS.includes(aura))throw Error("Invalid cosmetic selection");h.armor=armor;h.aura=aura;return h}
 export function createHQ(suit="phantom"){if(!Object.hasOwn(SUITS,suit))throw Error("Unknown suit");return {x:640,y:505,dx:0,dy:-1,ticks:0,suit,armor:"standard",aura:"none",visited:new Set()}}
 export function collision(x,y){
- return WALLS.some(w=>{const a=Math.max(w.x,Math.min(x,w.x+w.w)),b=Math.max(w.y,Math.min(y,w.y+w.h));return (a-x)**2+(b-y)**2<RADIUS**2});
+ return WALLS.some(w=>circleRect(x,y,RADIUS,w));
 }
 export function nearby(h){return PORTALS.find(p=>Math.hypot(p.x-h.x,p.y-h.y)<=60)||null}
 export function walk(h,input={}){
- let x=Number(Boolean(input.right))-Number(Boolean(input.left)),y=Number(Boolean(input.down))-Number(Boolean(input.up));
- const m=Math.hypot(x,y);if(m){x/=m;y/=m;h.dx=x;h.dy=y}
+ const [x,y]=direction(input);if(x||y){h.dx=x;h.dy=y}
  const v=(input.sprint?270:180)*STEP;
- if(!collision(h.x+x*v,h.y))h.x+=x*v;
- if(!collision(h.x,h.y+y*v))h.y+=y*v;
+ slide(h,x*v,y*v,collision);
  h.ticks++;return h;
 }
 export function enterPortal(h){const p=nearby(h);if(!p)return null;h.visited.add(p.id);return p.id}
