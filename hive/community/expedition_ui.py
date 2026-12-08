@@ -9,7 +9,7 @@ from .oracle_trials import TRIALS
 
 GOLD=0xD4AF37
 
-def register_expeditions(tree,guild,store):
+def register_expeditions(tree,guild,store,operators=(),grok=None):
     group=app_commands.Group(name="expedition",description="Enter cinematic cooperative Scorpion mysteries")
     tree.add_command(group,guild=guild)
     async def begin(i):
@@ -81,13 +81,14 @@ def register_expeditions(tree,guild,store):
             e.add_field(name=episode["title"],value=episode["teaser"],inline=False)
             buttons.append(("Create "+episode["title"],lambda j,id=episode["id"]:create.callback(j,id)))
         available=[x for x in r["rooms"] if x["participants"]<3][:3]
-        for room in available[:1]:
+        for room in available[:0] if r["mine"] else available[:1]:
             e.add_field(name="RECRUITING // "+room["title"],value=f"{room['code']} · {room['participants']}/3 analysts",inline=False)
             buttons.append(("Join "+room["code"],lambda j,code=room["code"]:join.callback(j,code)))
         for room in r["mine"][:1]:
             e.add_field(name="YOUR DOSSIER // "+room["title"],value=f"{room['code']} · {room['state']} · {room['correct']} supported decisions",inline=False)
             buttons.append(("Open "+room["code"],lambda j,code=room["code"]:status.callback(j,code)))
         buttons.extend([("Mirage Vault",vault.callback),("Constellation",constellation.callback),("Multiverse",multiverse.callback),("Oracle Trials",oracle.callback)])
+        buttons.append(("Civilization",world.get_command("city").callback))
         e.add_field(name="YOUR SEALS",value=" · ".join(r["seals"]) or "Complete your first expedition.",inline=False)
         e.set_footer(text="Participation is voluntary; no daily streaks or financial rewards.")
         await send(i,embed=e,view=action(i,buttons))
@@ -275,4 +276,6 @@ def register_expeditions(tree,guild,store):
     async def oracle_answer(i:discord.Interaction,trial:str,stage:app_commands.Range[int,0,5],probability:app_commands.Range[int,0,100]):
         r=await call(i,store.oracle_answer,trial,stage,probability)
         if r is not None:await show_oracle(i,r)
+    from .world_ui import register_world
+    world=register_world(group,guild,store,operators,grok)
     return group
