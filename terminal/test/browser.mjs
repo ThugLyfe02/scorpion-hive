@@ -117,6 +117,14 @@ try{
   await page.getByRole("button",{name:"Pause swarm",exact:true}).click();
   const swarmTicks=await swarm.getAttribute("data-ticks");await page.waitForTimeout(100);assert.equal(await swarm.getAttribute("data-ticks"),swarmTicks);
   await page.screenshot({path:resolve(evidence,name+"-swarm.png"),fullPage:true});
+  await page.getByRole("button",{name:"09 Chronos",exact:true}).click();
+  const chrono=page.locator("#chronos-canvas");await chrono.waitFor();
+  await page.getByRole("button",{name:"Start / resume timeline",exact:true}).click();
+  await page.keyboard.down("KeyD");await page.waitForFunction(()=>Number(document.querySelector("#chronos-canvas").dataset.x)>112);await page.keyboard.up("KeyD");
+  await page.keyboard.press("KeyR");await page.waitForFunction(()=>document.querySelector("#chronos-echoes").textContent==="1/3");
+  await page.getByRole("button",{name:"Pause timeline",exact:true}).click();
+  const tick=await chrono.getAttribute("data-tick");await page.waitForTimeout(100);assert.equal(await chrono.getAttribute("data-tick"),tick);
+  await page.screenshot({path:resolve(evidence,name+"-chronos.png"),fullPage:true});
   await checkOverflow(page);assert.deepEqual(errors,[]);
   await page.reload();await page.getByText("Standalone practice",{exact:true}).waitFor();
   await page.getByRole("button",{name:"03 Passport"}).click();
