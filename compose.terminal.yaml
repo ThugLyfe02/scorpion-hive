@@ -1,0 +1,16 @@
+# Bundled frontend and backend; expose only loopback. External HTTPS proxy is separate.
+services:
+  hive:
+    environment:
+      HIVE_TERMINAL_ENABLED: "true"
+      HIVE_TERMINAL_BIND: "0.0.0.0"
+      HIVE_TERMINAL_PORT: "8080"
+      HIVE_TERMINAL_ROOT: /app/terminal/dist
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz',timeout=3).close()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s

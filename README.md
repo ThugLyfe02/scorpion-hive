@@ -1,3 +1,7 @@
 # Scorpion HIVE
 
-Community orchestration control plane, separate from Scorpion trading. No broker credentials, trading commands, arbitrary shell execution, autonomous MCP installation or production deployment. Existing trading functionality remains upstream in scorpion-mff-stack; integration requires a reviewed, read-only event contract. See the Genesis development branch for implementation. Never commit credentials.
+Local-first Discord mission intake. See [architecture](docs/architecture.md) and [runbook](docs/runbook.md). No trading or autonomous execution authority.
+
+## Community NEXUS
+
+Opt-in, local-first educational missions, passports, Genesis roster, nonmonetary forecasting and founder metrics. See [launch and safety runbook](docs/nexus.md). Disabled by default until configured and tested.

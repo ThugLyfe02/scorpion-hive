@@ -1,0 +1,15 @@
+# Explicit opt-in deployment profile for the authorized Scorpion Capital guild.
+# Credentials remain in the ignored host .env. Do not put tokens in this file.
+services:
+  hive:
+    environment:
+      DISCORD_GUILD_ID: "1327179093078310993"
+      HIVE_OPERATOR_IDS: "308136688167944192,862166315522195456"
+      HIVE_LAUNCH_CHANNEL_ID: "1579174019540717609"
+      HIVE_EXPECTED_APPLICATION_ID: "1578104245343752202"
+      HIVE_COMMUNITY_ENABLED: "true"
+      HIVE_GROK_ENABLED: "false"
+      HIVE_TERMINAL_ENABLED: "false"
+      HIVE_TERMINAL_PUBLIC_URL: ""
+      HIVE_OPERATIONS_ENABLED: "true"
+      HIVE_RESEARCH_JOBS_ENABLED: "true"

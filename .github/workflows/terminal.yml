@@ -1,0 +1,56 @@
+name: Terminal CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  terminal:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: terminal
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r ../requirements.txt
+      - run: npm install --ignore-scripts
+      - run: npm test
+      - run: node test/game-benchmark.mjs > game-engine-benchmark.json
+      - run: cat game-engine-benchmark.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hyperion-game-engine-evidence
+          path: terminal/game-engine-benchmark.json
+          retention-days: 14
+      - run: node test/nemesis-arena.mjs > nemesis-arena.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nemesis-matched-pilot-evidence
+          path: terminal/nemesis-arena.json
+          retention-days: 14
+      - run: node test/map-parity.mjs > map-parity.json
+      - run: cat map-parity.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: studio-map-parity-evidence
+          path: terminal/map-parity.json
+          retention-days: 14
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+      - run: npm run test:linked
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scorpion-terminal
+          path: terminal/dist
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: terminal-browser-evidence
+          path: terminal/browser-evidence
+          retention-days: 7
