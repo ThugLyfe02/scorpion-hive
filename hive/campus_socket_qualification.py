@@ -50,22 +50,36 @@ async def qualify():
                         r=await ws.receive_json(timeout=5)
                         if r["ack"]>=seq:return r
                 async def axis(i,coordinate,target):
+                    # Stop after each observed movement pulse, then inspect the
+                    # acknowledged neutral input. No stale moving snapshot is
+                    # treated as a final position.
                     r=await command(i,0)
                     for _ in range(100):
                         p=next(p for p in r["players"] if p["slot"]==i%4)
                         delta=target-p[coordinate]
-                        if abs(delta)<=14:
-                            await command(i,0);return
+                        if abs(delta)<=18:return r
                         mask=(8 if delta>0 else 4) if coordinate=="x" else (2 if delta>0 else 1)
-                        await asyncio.sleep(.05);r=await command(i,mask)
-                    raise AssertionError("Physical route did not converge")
-                await axis(0,"x",170);await axis(0,"y",130)
-                await axis(1,"x",378);await axis(1,"y",130);await axis(1,"x",790);await axis(1,"y",510)
-                # Drain snapshots until the server confirms durable evidence.
-                for _ in range(80):
-                    snap=await sockets[0].receive_json(timeout=5)
-                    if snap.get("recorded"):break
-                else:raise AssertionError("Cooperative evidence was not persisted")
+                        await command(i,mask)
+                        r=await command(i,0)
+                    raise AssertionError(f"Physical route did not converge: slot {i}, {coordinate}={p[coordinate]}, target={target}")
+                await axis(0,"x",170);a=await axis(0,"y",130)
+                await axis(1,"x",390);await axis(1,"y",130);await axis(1,"x",790);b=await axis(1,"y",510)
+                # Confirm the actual acknowledged neutral positions; a player
+                # can land up to 18 units away on each axis (within pad radius).
+                import math
+                for snap,slot,x,y in ((a,0,170,130),(b,1,790,510)):
+                    p=next(p for p in snap["players"] if p["slot"]==slot)
+                    assert math.hypot(p["x"]-x,p["y"]-y)<=27, f"Pad missed: {p}"
+                # Earlier snapshots may be queued while the other pilot moved.
+                # Bound elapsed wait, not number of historical frames drained.
+                async def await_record():
+                    while True:
+                        snap=await sockets[0].receive_json(timeout=5)
+                        if snap.get("recorded"):return snap
+                try:await asyncio.wait_for(await_record(),12)
+                except asyncio.TimeoutError:
+                    fresh=await command(0,0)
+                    raise AssertionError(f"Cooperative evidence not persisted: progress={fresh['progress']}, complete={fresh['complete']}, players={fresh['players']}") from None
                 assert all(store.passport(a)["genesis_convergence"]==(i<2) for i,a in enumerate(actors))
                 async def exercise(i,ws):
                     observed=[]
