@@ -183,11 +183,20 @@ def register_world(group,guild,store,operators=(),grok=None):
         r=await call(i,store.archive_submit,title,prompt,(choice_a,choice_b,choice_c),answer,explanation,consent)
         if r is not None:await send(i,f"Pending independent review. ID {r['id']} · digest {r['digest']}.")
     @world.command(name="creator-queue",description="Founder: inspect the next pending creation IDs")
-    async def queue(i:discord.Interaction,worlds:bool=False):
-        r=await call(i,store.foundry_queue if worlds else store.archive_queue,operators,admin=True)
+    async def queue(i:discord.Interaction,worlds:bool=False,maps:bool=False):
+        r=await call(i,store.studio_queue if maps else store.foundry_queue if worlds else store.archive_queue,operators,admin=True)
         if r is not None:await send(i,"\n".join(f"{x['id']} · {x['title']} · {x['digest']}" for x in r) or "No pending drafts.")
     @world.command(name="creator-inspect",description="Founder: inspect exact proposed content and digest")
     async def inspect(i:discord.Interaction,id:str):
+        if id.startswith("map-"):
+            r=await call(i,store.studio_inspect,id,operators,admin=True)
+            if r is not None:
+                import json
+                p=r["content"];e=embed("STUDIO // "+p["title"],"Review the exact map JSON; import into local Studio to playtest.")
+                e.add_field(name="GEOMETRY",value=json.dumps(p["map"],separators=(",",":")),inline=False)
+                e.add_field(name="QUALIFICATION",value=str(p["qualification"]),inline=False)
+                e.set_footer(text=r["digest"]);await send(i,embed=e)
+            return
         if id.startswith("world-"):
             r=await call(i,store.foundry_inspect,id,operators,admin=True)
             if r is not None:
@@ -202,14 +211,14 @@ def register_world(group,guild,store,operators=(),grok=None):
             e.set_footer(text=r["digest"]);await send(i,embed=e)
     @world.command(name="creator-review",description="Founder: approve or reject the exact inspected challenge")
     async def review(i:discord.Interaction,id:str,digest:str,verdict:str):
-        r=await call(i,store.foundry_review if id.startswith("world-") else store.archive_review,id,digest,verdict,operators,admin=True)
+        r=await call(i,store.studio_review if id.startswith("map-") else store.foundry_review if id.startswith("world-") else store.archive_review,id,digest,verdict,operators,admin=True)
         if r is not None:await send(i,f"State {r['state']} · approvals {r['approvals']}/2.")
     @world.command(name="creator-withdraw",description="Withdraw your own challenge from publication")
     async def withdraw(i:discord.Interaction,id:str,confirm:bool=False):
         if not confirm:
             if await begin(i):await send(i,"Use confirm:true to withdraw.")
             return
-        r=await call(i,store.foundry_withdraw if id.startswith("world-") else store.archive_withdraw,id)
+        r=await call(i,store.studio_withdraw if id.startswith("map-") else store.foundry_withdraw if id.startswith("world-") else store.archive_withdraw,id)
         if r:await send(i,"Challenge withdrawn.")
     @world.command(name="challenge",description="Play one published community challenge")
     async def challenge(i:discord.Interaction,id:str):
@@ -232,7 +241,7 @@ def register_world(group,guild,store,operators=(),grok=None):
         if not confirm:
             if await begin(i,True):await send(i,"Use confirm:true to retire published content.")
             return
-        r=await call(i,store.foundry_retire if id.startswith("world-") else store.archive_retire,id,reason,operators,admin=True)
+        r=await call(i,store.studio_retire if id.startswith("map-") else store.foundry_retire if id.startswith("world-") else store.archive_retire,id,reason,operators,admin=True)
         if r:await send(i,"Published challenge retired. Existing records are retained until erasure.")
     @world.command(name="metrics",description="Founder: inspect aggregate engagement and rolling completion evidence")
     async def metrics(i:discord.Interaction):
