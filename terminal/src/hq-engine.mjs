@@ -3,7 +3,7 @@ export const WIDTH=1280,HEIGHT=800,STEP=1/60,RADIUS=13;
 export const PORTALS=Object.freeze([
  {id:"rift",title:"RIFT",subtitle:"Combat hangar",x:220,y:175,color:"#70deff"},
  {id:"gravity",title:"GRAVITY ZERO",subtitle:"Orbital raceway",x:640,y:175,color:"#b6a2ff"},
- {id:"passport",title:"PASSPORT",subtitle:"Local practice records",x:1060,y:175,color:"#ff997f"},
+ {id:"swarm",title:"THE SWARM",subtitle:"Defense simulator",x:1060,y:175,color:"#ff997f"},
  {id:"scenario",title:"BLACK SWAN",subtitle:"Scenario theatre",x:220,y:625,color:"#e7c676"},
  {id:"transfer",title:"POLYMATH",subtitle:"Reasoning laboratory",x:640,y:625,color:"#91ddc1"},
  {id:"linked",title:"NEXUS",subtitle:"Official member terminal",x:1060,y:625,color:"#e7c676"}
