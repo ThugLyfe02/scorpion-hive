@@ -184,7 +184,7 @@ def install_campus(app,store,check_member):
         # Browser bearer token is supplied in the initial message, never URL.
         # No cookie authentication or cross-origin credential reliance.
         if len(campus.sockets)>=MAX_SOCKETS:return web.Response(status=429)
-        ws=web.WebSocketResponse(max_msg_size=1024,heartbeat=15,compress=False)
+        ws=web.WebSocketResponse(max_msg_size=1024,heartbeat=15,compress=False,autoclose=False)
         campus.sockets.add(ws);actor=None;pilot=None
         tasks=[];recoverable=False
         try:
@@ -212,17 +212,22 @@ def install_campus(app,store,check_member):
                 # Per-connection burst ceiling; malformed floods close rather than
                 # repeatedly allocating server responses. No client clock trust.
                 count=0;window=time.monotonic()
-                async for msg in ws:
-                    if msg.type!=WSMsgType.TEXT:break
+                while True:
+                    msg=await ws.receive()
+                    # Inspect the close frame before the iterator can suppress
+                    # it and before the server chooses its own close code.
+                    if msg.type==WSMsgType.CLOSE:return msg.data==1001
+                    if msg.type in (WSMsgType.CLOSED,WSMsgType.ERROR):
+                        return ws.close_code==1006
+                    if msg.type!=WSMsgType.TEXT:return False
                     now=time.monotonic()
                     if now-window>=1:window=now;count=0
                     count+=1
-                    if count>35:break
+                    if count>35:return False
                     try:data=msg.json()
-                    except ValueError:break
-                    if not isinstance(data,dict) or set(data)!={"seq","mask"}:break
+                    except ValueError:return False
+                    if not isinstance(data,dict) or set(data)!={"seq","mask"}:return False
                     campus.input(pilot,data["seq"],data["mask"])
-                return ws.close_code in (1001,1006)
             async def send():
                 while room.pilots.get(actor) is pilot and not ws.closed:
                     await asyncio.wait_for(ws.send_json(campus.view(room,pilot)),2)
