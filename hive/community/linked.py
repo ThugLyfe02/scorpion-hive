@@ -7,6 +7,7 @@ import hashlib
 import re
 import secrets
 from .collective import Collective, TRANSFER
+from .expeditions import Expeditions
 from .catalog import BY_ID
 from .adaptive import TOPICS
 
@@ -23,7 +24,7 @@ def digest(token):
         raise ValueError("Invalid or expired access credential.")
     return hashlib.sha256(token.encode("ascii")).hexdigest()
 
-class Linked(Collective):
+class Linked(Expeditions,Collective):
     def __init__(self,path,clock=None):
         super().__init__(path,clock)
         with self.tx() as db:
