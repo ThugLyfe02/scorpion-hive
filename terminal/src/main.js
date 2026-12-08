@@ -1,3 +1,4 @@
+import {initHQ} from "./hq.js";
 import {initGravity} from "./gravity.js";
 import {initRift} from "./rift.js";
 import {initLinked} from "./linked.js";
@@ -9,15 +10,16 @@ const el=id=>document.getElementById(id);
 const make=(tag,text,klass)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(klass)n.className=klass;return n};
 let session=newPractice(scenario);
 let activeTopic=transfer[0].id;
-const rift=initRift(),gravity=initGravity();
+const rift=initRift(),gravity=initGravity(),hq=initHQ(name=>panel(name));
 const visited=()=>new Set([scenario.start,...session.trail.map(x=>x.to)]);
 function panel(name,focus=true){
- for(const n of ["scenario","transfer","passport","linked","rift","gravity"]){el("panel-"+n).hidden=n!==name}
+ for(const n of ["scenario","transfer","passport","linked","rift","gravity","hq"]){el("panel-"+n).hidden=n!==name}
  for(const b of document.querySelectorAll("[data-panel]"))b.setAttribute("aria-pressed",String(b.dataset.panel===name));
  if(name==="rift")rift.enter();else rift.leave();
  if(name==="gravity")gravity.enter();else gravity.leave();
+ if(name==="hq")hq.enter();else hq.leave();
  render();
- if(focus)el("workspace").focus();
+ if(focus&&name!=="hq")el("workspace").focus();
 }
 function action(label,handler,klass){
  const b=make("button",label,klass);b.type="button";b.addEventListener("click",handler);return b;
