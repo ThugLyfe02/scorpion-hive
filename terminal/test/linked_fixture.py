@@ -18,7 +18,6 @@ async def main():
             s.tribunal_open(actor,"echo-v1")
             for n,choice in enumerate((0,1,2)):s.tribunal_choose(actor,"echo-v1",n,choice)
             s.city_support(actor,"forum")
-            s.metropolis_support(actor,"observatory")
         draft=s.archive_submit("b","The creator test","What is the probability of heads on a fair coin?",("0%","50%","100%"),1,"A fair coin has two equally likely outcomes.",True)
         for reviewer in ("founder-1","founder-2"):
             s.archive_review(reviewer,draft["id"],draft["digest"],"approve",{"founder-1","founder-2"})

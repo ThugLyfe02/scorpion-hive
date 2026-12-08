@@ -35,3 +35,5 @@ The first real close-frame resume regression failed: the iterator-based WebSocke
 
 ## Cinema
 Three original procedural SVG scenes depict signal discovery, source dependencies and the six civic institutions. Animated orbits, signal paths and skyline, reduced-motion fallback, captions and existing optional sound. Direct Metropolis entry from final transmission. No external art, film, model, automatic playback or synchronized multiplayer narrative.
+
+The initial civic browser fixture preconstructed the Observatory and conflicted with the existing incremental construction test. The qualification now uses the actual two-browser contributions to open the chapter, completes it before withdrawal, and keeps the original under-construction/constructed/withdrawn assertions.

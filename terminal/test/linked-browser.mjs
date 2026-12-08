@@ -367,6 +367,13 @@ try{
  await p2.getByRole("button",{name:"Contribute observatory",exact:true}).click();
  await p2.getByText("2/2 distinct supporters · Constructed",{exact:true}).waitFor();
  await p2.screenshot({path:"browser-evidence/metropolis.png",fullPage:true});
+ await p1.getByRole("button",{name:"Genesis Metropolis",exact:true}).click();
+ await p1.getByRole("button",{name:"Enter chapter THE DISSONANT STAR",exact:true}).click();
+ await p1.getByRole("button",{name:"One",exact:true}).click();
+ await p1.getByRole("button",{name:"Evaluate separately without rewriting the decision-time record",exact:true}).click();
+ await p1.getByText("2/2 supported decisions",{exact:true}).waitFor();
+ await p1.screenshot({path:"browser-evidence/genesis-chronicles.png",fullPage:true});
+ await p1.getByRole("button",{name:"Return to Metropolis",exact:true}).click();
  await p2.getByRole("button",{name:"Withdraw observatory",exact:true}).click();
  await p2.getByRole("button",{name:"Confirm withdrawal",exact:true}).click();
  await p2.getByText("1/2 distinct supporters · Under construction",{exact:true}).waitFor();
@@ -387,12 +394,6 @@ try{
  await p1.locator("#panel-rift").waitFor();
  await p1.getByRole("button",{name:"Pause",exact:true}).click();
  await p1.getByRole("button",{name:"04 Linked member",exact:true}).click();
- await p1.getByRole("button",{name:/Metropolis/i}).click();
- await p1.getByRole("button",{name:"Enter chapter THE DISSONANT STAR",exact:true}).click();
- await p1.getByRole("button",{name:"One",exact:true}).click();
- await p1.getByRole("button",{name:"Evaluate separately without rewriting the decision-time record",exact:true}).click();
- await p1.getByText("2/2 supported decisions",{exact:true}).waitFor();
- await p1.screenshot({path:"browser-evidence/genesis-chronicles.png",fullPage:true});
  await p1.getByRole("button",{name:"Disconnect"}).click();
  await p1.getByRole("button",{name:"Connect member session"}).waitFor();
  await p1.getByLabel("Private pairing code from /terminal-link").fill(a);
