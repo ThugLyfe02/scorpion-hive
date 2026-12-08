@@ -180,3 +180,16 @@ class TerminalTests(unittest.IsolatedAsyncioTestCase):
             r=await self.request("triad-answer",{"stage":stage,"choice":choice},a)
             self.assertEqual(r.status,200)
         self.assertEqual((await r.json())["correct"],3)
+
+    async def test_arcade_moves_owner_and_revision(self):
+        a=await self.pair("a");b=await self.pair("b")
+        r=await self.request("arcade-start",{"game":"circuit-v1","actor":"b"},a)
+        self.assertEqual(r.status,200);v=await r.json();id=v["id"]
+        self.assertEqual(len(v["cells"]),9)
+        self.assertEqual((await self.request("arcade-status",{"run":id},b)).status,400)
+        r=await self.request("arcade-move",{"run":id,"revision":0,"move":0},a)
+        self.assertEqual(r.status,200);self.assertEqual((await r.json())["revision"],1)
+        self.assertEqual((await self.request("arcade-move",{"run":id,"revision":0,"move":0},a)).status,400)
+        r=await self.request("arcade-start",{"game":"cipher-v1"},a)
+        v=await r.json();self.assertNotIn("secret",v);self.assertNotIn("solution",v)
+        self.assertEqual((await self.request("arcade-move",{"run":v["id"],"revision":0,"move":"1111"},a)).status,400)

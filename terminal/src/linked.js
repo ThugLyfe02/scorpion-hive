@@ -1,3 +1,4 @@
+import {arcadeExperience} from "./arcade.js";
 import {odysseyExperiences} from "./odyssey.js";
 import {worldExperiences} from "./world.js";
 import {cinemaExperience} from "./cinema.js";
@@ -49,6 +50,7 @@ export function initLinked(){
   content.append(make("h3","Civilization record"));
   content.append(make("p","Tribunal hearings: "+(p.tribunal_completed||0)+" · Olympiads: "+(p.olympiad_completed||0)));
   for(const seal of p.city_contributions||[])content.append(make("span",seal,"expedition-seal"));
+  for(const seal of p.arcade_seals||[])content.append(make("span",seal,"expedition-seal"));
   if(p.referral_award)content.append(make("span",p.referral_award,"expedition-seal"));
   if(p.odyssey_seal)content.append(make("span","Archive Voyager","expedition-seal"));
   if(p.relay_seal)content.append(make("span","Relay Architect","expedition-seal"));
@@ -384,7 +386,8 @@ export function initLinked(){
   }
   content.append(action("TRIAD progress",triad));
  }
- const handlers={passport,mission,rooms,atlas,events,transfer,lab,progress,expeditions,vault,constellation,multiverse,oracle,civilization:world.civilization,cinema,odyssey:odyssey.campaign,triad};
+ const arcade=arcadeExperience({api,content,heading,make,action,run,stopLive});
+ const handlers={passport,mission,rooms,atlas,events,transfer,lab,progress,expeditions,vault,constellation,multiverse,oracle,civilization:world.civilization,cinema,odyssey:odyssey.campaign,triad,arcade};
  // One opt-in room, no background-tab or hidden-panel polling; every request is
  // authenticated by the existing membership check. Busy user actions take priority.
  setInterval(()=>{

@@ -263,6 +263,36 @@ try{
  }
  await p1.getByText("3/3 supported decisions",{exact:true}).waitFor();
  await p1.screenshot({path:"browser-evidence/triad-dossier.png",fullPage:true});
+ await p1.getByRole("button",{name:"AFTER DARK Arcade",exact:true}).click();
+ await p1.getByRole("button",{name:"Play NEURAL OVERLOAD",exact:true}).click();
+ await p1.getByRole("group",{name:"Reactor nodes",exact:true}).waitFor();
+ const initial=await p1.locator(".reactor-node").evaluateAll(xs=>xs.reduce((m,x,i)=>m|(x.getAttribute("aria-pressed")==="true"?1<<i:0),0));
+ function toggled(mask,n){for(const k of [n,...[n-3,n+3,n-1,n+1].filter(k=>k>=0&&k<9&&Math.abs(Math.floor(k/3)-Math.floor(n/3))+Math.abs(k%3-n%3)===1)])mask^=1<<k;return mask}
+ let solution=[];
+ for(let m=0;m<512;m++){
+  let v=initial,seq=[];for(let n=0;n<9;n++)if(m&(1<<n)){v=toggled(v,n);seq.push(n)}
+  if(v===0){solution=seq;break}
+ }
+ assert.ok(solution.length>0);
+ for(const [i,n] of solution.entries()){
+  await p1.locator(".reactor-node").nth(n).click();
+  await p1.getByText((i+1)+"/12 moves",{exact:true}).waitFor();
+ }
+ await p1.getByRole("heading",{name:"VICTORY",exact:true}).waitFor();
+ await p1.screenshot({path:"browser-evidence/arcade-reactor.png",fullPage:true});
+ await p1.getByRole("button",{name:"Arcade hub",exact:true}).click();
+ await p1.getByRole("button",{name:"Play PHANTOM RUN",exact:true}).click();
+ await p1.getByRole("group",{name:"Archive map",exact:true}).waitFor();
+ await p1.screenshot({path:"browser-evidence/arcade-maze.png",fullPage:true});
+ await p1.getByRole("button",{name:"Arcade hub",exact:true}).click();
+ await p1.getByRole("button",{name:"Play ZERO SIGNAL",exact:true}).click();
+ await p1.getByLabel("Cipher guess",{exact:true}).fill("0123");
+ await p1.getByRole("button",{name:"Submit guess",exact:true}).click();
+ await p1.locator(".arcade-code-row").first().waitFor();
+ await p1.screenshot({path:"browser-evidence/arcade-cipher.png",fullPage:true});
+ await p2.getByRole("button",{name:"AFTER DARK Arcade",exact:true}).click();
+ await p2.getByRole("heading",{name:"AFTER DARK",exact:true}).waitFor();
+ assert.equal(await p2.getByText("Reactor Architect",{exact:true}).count(),0);
  await p1.getByRole("button",{name:"Disconnect"}).click();
  await p1.getByRole("button",{name:"Connect member session"}).waitFor();
  await p1.getByLabel("Private pairing code from /terminal-link").fill(a);

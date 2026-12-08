@@ -78,5 +78,13 @@ def register_arcade(group,guild,store):
         for g in data["games"]:
             e.add_field(name=g["title"],value=g["description"]+f"\nWins: {g['wins']} · best: {g['best'] if g['best'] is not None else '—'}"+("\nSeal: "+g["seal"] if g["seal"] else ""),inline=False)
             items.append((("Resume " if g["active"] else "Play ")+g["title"],lambda j,k=g["id"]:open_game(j,k)))
+            if g["active"]:
+                async def close_active(j,k=g["active"]):
+                    # The button owner is rechecked by ActionView before this callback.
+                    try:r=await asyncio.to_thread(store.arcade_status,str(j.user.id),k)
+                    except ValueError as exc:
+                        await j.response.send_message(str(exc),ephemeral=True);return
+                    await abandon(j,r)
+                items.append(("Close "+g["title"],close_active))
         if data["master"]:e.add_field(name="GRAND ARCHITECT",value="All three game seals earned.",inline=False)
         await send(i,e,items)
