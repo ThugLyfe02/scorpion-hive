@@ -143,9 +143,10 @@ class Operations:
         with self.store.read_tx() as db:
             last=db.execute("SELECT report,occurred FROM ops_diagnostic ORDER BY id DESC LIMIT 1").fetchone()
             releases=db.execute("SELECT COUNT(*) FROM ops_release WHERE revoked IS NULL").fetchone()[0]
+            improvement={r[0]:r[1] for r in db.execute("SELECT COALESCE(d.state,'pending'),COUNT(*) FROM feedback f LEFT JOIN delivery d ON d.feedback=f.id GROUP BY COALESCE(d.state,'pending')")}
         # Samples are per-process, never presented as trading latency.
         with self._sample_lock:samples=sorted(self._samples)
         return {"uptime_seconds":int(time.monotonic()-self._started),"diagnostic_samples":len(samples),
             "diagnostic_p95_ms":round(samples[max(0,(95*len(samples)+99)//100-1)],2) if samples else None,
-            "active_candidates":releases,"last_diagnostic":json.loads(last["report"]) if last else None,
+            "improvement":improvement,"active_candidates":releases,"last_diagnostic":json.loads(last["report"]) if last else None,
             "community":self.store.analytics(),"execution_authority":False}

@@ -6,7 +6,7 @@ from .community.qualification import canonical_digest
 from .operations import SHA
 
 # Enumerated executable contract probes, no user-selected code or paths.
-PROBES={"future-leakage","duplicate-xp","session-replay"}
+PROBES={"future-leakage","duplicate-xp","session-replay","avatar-eligibility","civic-revocation","relay-witness"}
 
 def reproduce(kind):
     import tempfile
@@ -17,10 +17,25 @@ def reproduce(kind):
     if kind=="future-leakage":
         manifest={"source":"fixture","license_ref":"internal","version":"1","time_basis":"utc_unix_seconds"}
         rows=[{"event_id":"1","event_at":1,"available_at":3,"decision_at":2,"facts":{}}]
+        good=[{**rows[0],"available_at":2}]
+        valid=validate_replay(manifest,good,canonical_digest({"manifest":manifest,"records":good}))
         try:
             validate_replay(manifest,rows,canonical_digest({"manifest":manifest,"records":rows}))
             passed=False
-        except ValueError:passed=True
+        except ValueError as exc:passed=valid["records"]==1 and str(exc)=="Information was not available at the simulated decision."
+    elif kind=="relay-witness":
+        from .community.campus import Campus
+        c=Campus(lambda:100)
+        r,a=c.join("a",None,"phantom",True)
+        _,b=c.join("b",r.code,"phantom",True)
+        _,other=c.join("c",r.code,"phantom",True)
+        # Controlled geometry fixture, not a full gameplay replay.
+        a.x,a.y=170,130;b.x,b.y=790,510
+        for _ in range(39):c.tick()
+        c.leave("b");other.x,other.y=790,510;c.tick()
+        passed=not r.complete and r.sync_ticks==1
+        for _ in range(39):c.tick()
+        passed=passed and r.complete and r.occupants==("a","c")
     else:
         with tempfile.TemporaryDirectory() as d:
             s=Research(Path(d)/"fixture.db")
@@ -28,11 +43,21 @@ def reproduce(kind):
             if kind=="duplicate-xp":
                 a=s.submit("fixture","risk-001-v1",1);b=s.submit("fixture","risk-001-v1",1)
                 passed=a["new"] and not b["new"] and s.passport("fixture")["points"]==100
+            elif kind=="avatar-eligibility":
+                try:s.avatar_equip("fixture",0,"aegis","standard","none");passed=False
+                except ValueError as exc:passed=str(exc)=="Cosmetic not unlocked."
+                s.submit("fixture","risk-001-v1",1)
+                passed=passed and s.avatar_equip("fixture",0,"aegis","standard","none")["equipped"]["suit"]=="aegis"
+            elif kind=="civic-revocation":
+                s.enroll("peer","initiate");s.record_convergence(("fixture","peer"))
+                s.metropolis_support("fixture","convergence");r=s.metropolis_support("peer","convergence")
+                passed=r["unlocked"]==1
+                s.erase("peer");passed=passed and s.metropolis("fixture")["unlocked"]==0
             else:
                 token=s.issue_pair("fixture");s.exchange_pair(token)
                 try:s.exchange_pair(token);passed=False
                 except ValueError:passed=True
-    return {"probe":kind,"fixture_version":1,"contract_passed":bool(passed),
+    return {"probe":kind,"fixture_version":2,"contract_passed":bool(passed),
         "qualification":"isolated authored reproduction contract; not a reproduction of arbitrary member feedback"}
 
 class Forge:
@@ -67,6 +92,15 @@ class Forge:
             db.execute("INSERT INTO forge_packages(feedback,author,probe,report,digest,created) VALUES(?,?,?,?,?,?)",
                 (feedback,actor,probe,json.dumps(report,sort_keys=True),digest,self.clock()))
         return digest
+    def queue(self,actor):
+        self.authorize(actor)
+        with self.s.read_tx() as db:
+            return [dict(r) for r in db.execute("""SELECT f.id,f.category,COALESCE(d.state,'pending') state,
+                p.probe,p.digest,CASE WHEN p.reviewed IS NULL THEN 0 ELSE 1 END reviewed
+                FROM feedback f LEFT JOIN delivery d ON d.feedback=f.id
+                LEFT JOIN forge_packages p ON p.feedback=f.id
+                WHERE d.state IS NULL OR d.state IN('accepted','issue','pr')
+                ORDER BY f.id LIMIT 8""")]
     def inspect(self,actor,feedback):
         self.authorize(actor)
         with self.s.read_tx() as db:

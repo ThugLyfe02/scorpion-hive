@@ -9,9 +9,7 @@ class ForgeTest(unittest.TestCase):
         d=tempfile.TemporaryDirectory();self.addCleanup(d.cleanup)
         self.s=Research(Path(d.name)/"db")
         self.s.enroll("private-member","initiate")
-        with self.s.tx() as db:
-            self.f=db.execute("INSERT INTO feedback(actor,category,body,occurred) VALUES(?,?,?,?)",
-                ("private-member","bug","private body",1)).lastrowid
+        self.f=self.s.feedback("private-member","usability","private body")
         self.forge=Forge(self.s,{1,2})
     def test_review_and_erasure(self):
         with self.assertRaises(ValueError):self.forge.prepare(1,self.f,"duplicate-xp")
@@ -34,3 +32,12 @@ class ForgeTest(unittest.TestCase):
         self.forge.review(2,self.f,d)
         self.s.delivery_advance(self.f,"declined")
         with self.assertRaises(ValueError):self.forge.export(1,self.f)
+
+    def test_queue_private_and_new_probes(self):
+        self.assertEqual(self.forge.queue(1)[0]["state"],"pending")
+        self.s.delivery_advance(self.f,"accepted")
+        self.forge.prepare(1,self.f,"relay-witness")
+        r=self.forge.queue(2)[0]
+        self.assertEqual(r["probe"],"relay-witness")
+        self.assertNotIn("private",str(r))
+        with self.assertRaises(ValueError):self.forge.queue(3)

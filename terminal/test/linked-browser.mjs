@@ -81,6 +81,7 @@ try{
  assert.match(await p2.locator(".expedition-secret").textContent(),/same screenshot/);
  await p1.getByRole("button",{name:"Decrypt & share clue",exact:true}).click();
  await p2.getByRole("button",{name:"Decrypt & share clue",exact:true}).click();
+ await p2.getByText(/Evidence Architect \/ crew/).waitFor();
  await p1.getByRole("button",{name:"Refresh dossier",exact:true}).click();
  await p1.getByText(/Evidence Architect \/ crew/).waitFor();
  await p1.screenshot({path:"browser-evidence/expedition-private.png",fullPage:true});

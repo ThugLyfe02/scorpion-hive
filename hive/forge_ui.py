@@ -1,5 +1,6 @@
 import asyncio
 import discord
+from .forge import PROBES
 
 def register_forge(tree,guild,operators,forge):
     async def begin(i):
@@ -13,10 +14,13 @@ def register_forge(tree,guild,operators,forge):
         if not await begin(i):return
         try:r=await asyncio.to_thread(forge.prepare,str(i.user.id),feedback,probe)
         except ValueError as e:return await send(i,str(e))
-        await send(i,"Work package prepared. Evidence digest: "+r+" · probes: future-leakage, duplicate-xp, session-replay.")
+        await send(i,"Work package prepared. Evidence digest: "+r+" · probes: "+", ".join(sorted(PROBES))+"."")
     @tree.command(name="forge-inspect",description="Founder: inspect exact work package evidence",guild=guild)
-    async def inspect(i:discord.Interaction,feedback:int):
+    async def inspect(i:discord.Interaction,feedback:int=0):
         if not await begin(i):return
+        if feedback==0:
+            r=await asyncio.to_thread(forge.queue,str(i.user.id))
+            return await send(i,"FORGE // pending work packages\n"+("\n".join(f"#{x['id']} · {x['category']} · {x['state']} · {x['probe'] or 'unprepared'} · reviewed: {bool(x['reviewed'])}" for x in r) or "No pending work."))
         try:r=await asyncio.to_thread(forge.inspect,str(i.user.id),feedback)
         except ValueError as e:return await send(i,str(e))
         await send(i,str(r))

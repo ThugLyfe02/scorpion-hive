@@ -60,6 +60,7 @@ def register_operations(tree,guild,operators,ops,terminal_enabled,grok_enabled):
         if o["campus"]:
             x=o["campus"];s=x["sample"]
             e.add_field(name="GENESIS LIVE PRIME",value=f"Sample age: {x['age_seconds']}s · rooms: {s['rooms']} · avatars: {s['players']}\nInput frames accepted: {s['inputs']} · rejected: {s['rejected']}\nCooperative completions: {s['cooperative_completions']} · process-local",inline=False)
+        q=r["improvement"];e.add_field(name="FORGE INTELLIGENCE",value=" · ".join(f"{k}: {q.get(k,0)}" for k in ("pending","accepted","issue","pr","released","declined"))+"\nOperator-attested delivery states; not automatic release verification.",inline=False)
         e.add_field(name="CAMPUS ADMISSION CONTROL",value=f"{'OPEN' if policy['enabled'] else 'SUSPENDED'} · revision {policy['revision']}\nReopening proposal pending: {policy['pending']}\nPause closes existing sessions at their next periodic check; stage then second founder approve within 15 min.",inline=False)
         e.set_footer(text="Descriptive opt-in records, not verified engagement lift. Local practice is excluded.")
         await send(i,embed=e)
