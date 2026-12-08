@@ -9,6 +9,7 @@ import secrets
 from .collective import Collective, TRANSFER
 from .expeditions import Expeditions
 from .vault import Vault
+from .multiverse import Multiverse
 from .catalog import BY_ID
 from .adaptive import TOPICS
 
@@ -25,7 +26,7 @@ def digest(token):
         raise ValueError("Invalid or expired access credential.")
     return hashlib.sha256(token.encode("ascii")).hexdigest()
 
-class Linked(Vault,Expeditions,Collective):
+class Linked(Multiverse,Vault,Expeditions,Collective):
     def __init__(self,path,clock=None):
         super().__init__(path,clock)
         with self.tx() as db:
