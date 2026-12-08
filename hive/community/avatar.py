@@ -7,7 +7,7 @@ CATALOG={
 EVIDENCE={
  "mission":"SELECT 1 FROM attempts WHERE actor=?",
  "tribunal":"SELECT 1 FROM tribunal_runs WHERE actor=? AND completed IS NOT NULL",
- "creator":"SELECT 1 FROM foundry_worlds WHERE actor=? AND state='published'",
+ "creator":"SELECT 1 FROM (SELECT actor FROM foundry_worlds WHERE state='published' UNION SELECT actor FROM studio_maps WHERE state='published') WHERE actor=?",
  "arcade":"SELECT 1 FROM arcade_records WHERE actor=?",
  "vault":"SELECT 1 FROM vault_runs WHERE actor=? AND answer IS NOT NULL",
  "odyssey":"SELECT 1 FROM odyssey_seals WHERE actor=?",

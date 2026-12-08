@@ -24,3 +24,6 @@ a new candidate. GitHub API results that omit required PR association fail
 closed; actual live operator credential verification is not performed.
 Three additional fixed Forge reproduction probes cover map solvability,
 resume binding, and release qualification. No autonomous deployment.
+
+## Genesis Chronicles
+Six districts unlock two-stage original narrative chapters after current evidence reaches the construction threshold. First decisions lock, receipts are durable, incomplete chapters pause if evidence withdraws, completed debriefs remain historical. Published custom maps now qualify for the existing creator path and Foundry cosmetic; withdrawal re-evaluates eligibility. Aggregate participation counts include civic chapter completions. No repeat XP or professional skill claims.
