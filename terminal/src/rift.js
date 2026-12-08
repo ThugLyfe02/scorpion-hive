@@ -2,7 +2,8 @@ import {createGame,step,advanceSector,snapshot,LEVELS,WIDTH,HEIGHT,TILE,STEP} fr
 // Local action game: render at browser refresh rate, simulate at fixed 60Hz.
 export function initRift(){
  const el=id=>document.getElementById(id),panel=el("panel-rift"),canvas=el("rift-canvas"),ctx=canvas.getContext("2d");
- const W=canvas.width,H=canvas.height;
+ let W=canvas.width,H=canvas.height;
+ function adapt(){const compact=window.innerWidth<=600;W=compact?480:720;H=compact?480:450;if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}}
  const held=new Set(),pointers=new Map();
  const keys={KeyW:"up",ArrowUp:"up",KeyS:"down",ArrowDown:"down",KeyA:"left",ArrowLeft:"left",KeyD:"right",ArrowRight:"right",Space:"dash",ShiftLeft:"dash",ShiftRight:"dash"};
  let g=createGame(),running=false,frame=0,last=0,acc=0,previous="",camera={x:0,y:0};
@@ -23,7 +24,7 @@ export function initRift(){
   el("rift-next").hidden=s.status!=="won"||s.sector===LEVELS;
  }
  function draw(){
-  const p=g.player,m=g.map;
+  adapt();const p=g.player,m=g.map;
   camera.x=Math.max(0,Math.min(WIDTH-W,p.x-W/2));camera.y=Math.max(0,Math.min(HEIGHT-H,p.y-H/2));
   ctx.fillStyle="#080e15";ctx.fillRect(0,0,W,H);
   ctx.save();ctx.translate(-camera.x,-camera.y);
@@ -95,6 +96,7 @@ export function initRift(){
   b.addEventListener("keyup",e=>{if(e.code==="Space"||e.code==="Enter"){pointers.delete(b.dataset.riftControl);b.setAttribute("aria-pressed","false")}});
   b.addEventListener("blur",()=>{pointers.delete(b.dataset.riftControl);b.setAttribute("aria-pressed","false")});
  }
+ window.addEventListener("resize",()=>{if(!panel.hidden)draw()});
  window.addEventListener("blur",stop);
  document.addEventListener("visibilitychange",()=>{if(document.hidden)stop()});
  sync();draw();

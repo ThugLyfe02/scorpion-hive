@@ -122,7 +122,7 @@ def panel_embed(url=None,expeditions=False,world=False,odyssey=False,triad=False
     if world:e.add_field(name="05 — THE LIVING ARCHIVE",value="Build Civilization, enter Tribunal hearings, compete in founder-led Olympiads, and play independently reviewed member creations.",inline=False)
     if odyssey:e.add_field(name="06 — ODYSSEY",value="Recover six experience checkpoints, unlock personalized numerical puzzles, and combine evidence in the two-person Signal Relay.",inline=False)
     if triad:e.add_field(name="07 — TRIAD",value="Introduce three interested friends. Earn the Network Architect Passport seal and a bonus dossier when all three qualify. Optional; no cash rewards or forced recruitment.",inline=False)
-    if arcade:e.add_field(name="08 — AFTER DARK",value="Repair the reactor, navigate the Phantom archive, break the Zero Signal cipher, and survive Void Runner. Earn game seals and Grand Architect. No referrals required.",inline=False)
+    if arcade:e.add_field(name="08 — AFTER DARK",value="Repair the reactor, navigate the Phantom archive, break the Zero Signal cipher, and survive Void Runner. Earn game seals and Grand Architect. RIFT is a separate real-time movement game in the web Terminal. No referrals required.",inline=False)
     if not url:e.add_field(name="Terminal",value="Web launch is not configured. All bot-native experiences remain available.",inline=False)
     e.set_footer(text="Educational community · no guaranteed returns · no real trading")
     return e
