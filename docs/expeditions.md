@@ -1,0 +1,23 @@
+# NEXUS IX / cooperative expeditions
+
+The Fracture, Phantom Protocol and Eclipse Directive are authored fictional
+three-chapter mysteries. Two or three real opted-in members form a crew.
+Each member has a distinct role, private clues, one voluntary clue reveal and
+one locked vote per chapter. Unstaffed role clues are explicitly marked archive,
+not simulated members. The last vote advances the chapter atomically. Ties
+produce a recorded uncertainty outcome, not artificial consensus. Prior
+outcomes are visible in the dossier; no answer keys before resolution.
+
+Use NEXUS -> Expeditions or /expedition hub. Create a room, share the generated
+code with one or two other members, join, launch, reveal clues, vote and refresh.
+Anyone in the crew can launch once at least two joined. No join after launch.
+One active crew per member, twelve active rooms globally, two-hour session
+expiry, bounded archived rooms. Expiry is not a reward timer or punishment;
+participation seals are permanent once awarded, separate from XP, earned at
+most once per episode for completing every chapter. No money or trading.
+
+State persists in the existing community SQLite database. Profile erasure
+removes identities, votes and seals; anonymized previously resolved authored
+chapter outcomes remain. Existing launch panel custom IDs are untouched.
+One grouped command uses the remaining top-level slot. Do not add new
+top-level commands without consolidation and full tree qualification.

@@ -106,6 +106,8 @@ def run_gateway():
         register(tree, guild, operators, community, grok)
         register_linked(tree,guild,operators,community,terminal_enabled)
         register_research(tree,guild,operators,community,grok)
+        from hive.community.expedition_ui import register_expeditions
+        register_expeditions(tree,guild,community)
         # Preserve single-operator installations; the dual-control console is opt-in.
         if os.environ.get("HIVE_OPERATIONS_ENABLED","false").lower()=="true":
             from hive.operations import Operations

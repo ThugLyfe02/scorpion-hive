@@ -10,6 +10,7 @@ from hive.community.discord_ui import register
 from hive.community.linked_ui import register_linked
 from hive.community.research_ui import register_research
 from hive.community.launch import register_launch
+from hive.community.expedition_ui import register_expeditions
 from hive.operations import Operations
 from hive.operations_ui import register_operations
 from hive.research_jobs import ResearchJobs
@@ -30,6 +31,7 @@ class CommandBudget(unittest.IsolatedAsyncioTestCase):
             register(tree,guild,operators,s,None)
             register_linked(tree,guild,operators,s,False)
             register_research(tree,guild,operators,s,None)
+            register_expeditions(tree,guild,s)
             register_operations(tree,guild,operators,Operations(s,operators),False,False)
             register_jobs(tree,guild,operators,ResearchJobs(s,operators),pool)
             register_forge(tree,guild,operators,Forge(s,operators))
@@ -40,6 +42,7 @@ class CommandBudget(unittest.IsolatedAsyncioTestCase):
             self.assertLessEqual(len(commands)+4,100)
             group=tree.get_command("hive-lab",guild=guild)
             self.assertEqual(len(group.commands),9)
+            self.assertEqual(len(tree.get_command('expedition',guild=guild).commands),8)
             self.assertEqual(len(view.children),5)
             self.assertIsNotNone(tree.get_command("hive-launch-panel",guild=guild))
             await client.close()

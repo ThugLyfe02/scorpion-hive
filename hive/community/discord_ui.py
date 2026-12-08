@@ -15,6 +15,7 @@ def passport_embed(p):
     e.add_field(name="Completed missions",value=str(p["completed"]))
     e.add_field(name="Genesis",value=str(p["genesis"]) if p["genesis"] else "Not assigned")
     e.add_field(name="Achievements",value=" · ".join(p["badges"]) or "Complete your first mission.",inline=False)
+    if p.get("expedition_seals"):e.add_field(name="Expedition seals",value=" · ".join(p["expedition_seals"]),inline=False)
     e.set_footer(text="Educational achievements only · no financial value")
     return e
 
@@ -458,12 +459,15 @@ def register(tree,guild,operators,store,grok=None):
         return ActionView(i.user.id,guild.id,[(f"Option {n}",lambda interaction,n=n:handler(interaction,n)) for n in range(len(choices))])
 
     def member_menu(i):
+        expedition=tree.get_command("expedition",guild=guild)
+        # Preserve the existing ten-button budget and all destinations.
+        primary=("Expeditions",expedition.get_command("hub").callback) if expedition else ("Collaborate",collaboration.callback)
         return ActionView(i.user.id,guild.id,[
             ("Play mission",mission.callback),("Adaptive review",adaptive.callback),
             ("Black Swan",black_swan.callback),("Passport",passport.callback),
             ("Transfer challenge",transfer.callback),("Community lab",lab.callback),
             ("Forecasts",forecasts.callback),("Research ledger",research_ledger.callback),
-            ("Collaborate",collaboration.callback),("More experiences",more.callback)])
+            primary,("More experiences",more.callback)])
 
     @tree.command(name="nexus",description="Open the private Scorpion community home and interactive navigation",guild=guild)
     async def nexus(i:discord.Interaction):
@@ -490,6 +494,7 @@ def register(tree,guild,operators,store,grok=None):
         e=discord.Embed(title="NEXUS // EXPLORE",color=GOLD,description="Discover what you have contributed, how the community is progressing, and where you can learn next.")
         e.add_field(name="Challenge the Council",value="Use /spectrum with a completed catalog mission ID for two AI perspectives, when enabled.",inline=False)
         e.add_field(name="Creator puzzle",value="Use /enigma with a campaign code shared by Ryan.",inline=False)
+        e.add_field(name="Collaboration",value="Use /collaboration to find complementary opt-in research partners.",inline=False)
         extra=[]
         for label,name in (("War rooms","war-rooms"),("Intelligence DNA","intelligence-dna"),("Link Terminal","terminal-link")):
             cmd=tree.get_command(name,guild=guild)
