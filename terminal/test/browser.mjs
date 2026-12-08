@@ -146,6 +146,15 @@ try{
   await page.keyboard.press("KeyF");await page.waitForFunction(()=>document.querySelector("#phantom-decoys").textContent==="1");
   await page.getByRole("button",{name:"Pause infiltration",exact:true}).click();
   await page.screenshot({path:resolve(evidence,name+"-phantom.png"),fullPage:true});
+  await page.getByRole("button",{name:"11 Foundry Studio",exact:true}).click();
+  await page.getByRole("button",{name:"Tile 2,2 floor",exact:true}).click();
+  await page.getByRole("button",{name:"Tile 2,2 wall",exact:true}).waitFor();
+  await page.getByRole("button",{name:"Export map data",exact:true}).click();
+  assert.match(await page.getByLabel("Portable map data",{exact:true}).inputValue(),/foundry-map-v1/);
+  await page.screenshot({path:resolve(evidence,name+"-studio.png"),fullPage:true});
+  await page.getByRole("button",{name:"Play validated map",exact:true}).click();
+  await page.getByText("STUDIO MAP",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Pause",exact:true}).click();
   await checkOverflow(page);assert.deepEqual(errors,[]);
   await page.reload();await page.getByText("Standalone practice",{exact:true}).waitFor();
   await page.getByRole("button",{name:"03 Passport"}).click();

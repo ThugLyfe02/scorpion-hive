@@ -1,3 +1,5 @@
+import {compileMap} from "./studio-engine.mjs";
+import {slide,circleRect} from "./genesis-engine.mjs";
 import {generateSector,parseSeed} from "./infinite.mjs";
 // RIFT: deterministic fixed-step top-down action game. No network or official rewards.
 export const STEP=1/60, TILE=48, COLS=21, ROWS=15, WIDTH=COLS*TILE, HEIGHT=ROWS*TILE;
@@ -18,31 +20,24 @@ const layouts=[
  cores:[[2,3],[18,3],[2,12],[18,12]],exit:[19,13],patrols:[[[2,6],[4,6]],[[17,6],[19,6]],[[8,12],[12,12]]],boss:[10,7]}
 ];
 const center=([x,y])=>({x:(x+.5)*TILE,y:(y+.5)*TILE});
-export function level(index,seed=null){
- const l=seed===null?layouts[index]:generateSector(seed);if(!l)throw Error("Invalid sector");
+export function level(index,seed=null,custom=null){
+ const l=custom!==null?compileMap(custom):seed===null?layouts[index]:generateSector(seed);if(!l)throw Error("Invalid sector");
  const walls=[{x:0,y:0,w:WIDTH,h:TILE},{x:0,y:HEIGHT-TILE,w:WIDTH,h:TILE},{x:0,y:TILE,w:TILE,h:HEIGHT-2*TILE},{x:WIDTH-TILE,y:TILE,w:TILE,h:HEIGHT-2*TILE},
  ...l.walls.map(([x,y,w,h])=>({x:x*TILE,y:y*TILE,w:w*TILE,h:h*TILE}))];
- return {name:l.name,walls,cores:l.cores.map(center),exit:center(l.exit),patrols:l.patrols.map(p=>p.map(center)),spawn:center([1,1]),boss:l.boss?center(l.boss):null,seed:l.seed??null,generator:l.generator??null};
+ return {name:l.name,walls,cores:l.cores.map(center),exit:center(l.exit),patrols:l.patrols.map(p=>p.map(center)),spawn:center([1,1]),boss:l.boss?center(l.boss):null,seed:l.seed??null,generator:l.generator??null,custom:custom===null?null:structuredClone(custom)};
 }
 export const LEVELS=layouts.length;
 export function blocked(x,y,walls,r=RADIUS){
- return walls.some(w=>{const px=Math.max(w.x,Math.min(x,w.x+w.w)),py=Math.max(w.y,Math.min(y,w.y+w.h));return (x-px)**2+(y-py)**2<r*r});
+ return walls.some(w=>circleRect(x,y,r,w));
 }
-export function createGame(index=0,loadout="scout",seed=null){
- const map=level(index,seed===null?null:parseSeed(seed)),kit=LOADOUTS[loadout];if(!kit)throw Error("Invalid loadout");
+export function createGame(index=0,loadout="scout",seed=null,custom=null){
+ const map=level(index,seed===null?null:parseSeed(seed),custom),kit=LOADOUTS[loadout];if(!kit)throw Error("Invalid loadout");
  return {index,map,loadout,player:{...map.spawn,hp:kit.hp,maxHp:kit.hp,invulnerable:0,dash:0,cooldown:0,pulse:0,dx:1,dy:0},
  drones:map.patrols.map(([a,b],id)=>({id,...a,a,b,target:1,hp:index>=2?2:1,mode:"patrol"})),
  boss:map.boss?{...map.boss,hp:12,maxHp:12,clock:0,phase:1,telegraph:0}:null,
  bolts:[],effects:[],defeated:0,collected:new Set(),ticks:0,status:"playing",dashLatch:false};
 }
-function moveBody(p,dx,dy,walls,r){
- // Axis-separated swept substeps prevent tunneling and permit wall sliding.
- const steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)/5));
- for(let i=0;i<steps;i++){
-  if(!blocked(p.x+dx/steps,p.y,walls,r))p.x+=dx/steps;
-  if(!blocked(p.x,p.y+dy/steps,walls,r))p.y+=dy/steps;
- }
-}
+function moveBody(p,dx,dy,walls,r){slide(p,dx,dy,(x,y)=>blocked(x,y,walls,r));}
 const near=(a,b,r)=>Math.hypot(a.x-b.x,a.y-b.y)<r;
 export function lineClear(a,b,walls){
  const d=Math.hypot(b.x-a.x,b.y-a.y),n=Math.ceil(d/8);
@@ -120,7 +115,7 @@ export function step(g,input={}){
  return g;
 }
 export function advanceSector(g){
- if(g.map.seed||g.status!=="won"||g.index+1>=LEVELS)throw Error("Sector not available.");
+ if(g.map.seed||g.map.custom||g.status!=="won"||g.index+1>=LEVELS)throw Error("Sector not available.");
  return createGame(g.index+1,g.loadout);
 }
 export function snapshot(g){
