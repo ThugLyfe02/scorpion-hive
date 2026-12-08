@@ -122,6 +122,20 @@ try{
  await p2.screenshot({path:"browser-evidence/constellation.png",fullPage:true});
  await p1.getByRole("button",{name:"Passport & DNA",exact:true}).click();
  await p1.getByText("Echo Cartographer",{exact:true}).waitFor();
+ await p1.getByRole("button",{name:"Multiverse",exact:true}).click();
+ for(const choices of [["Verify the independent feed","Run a bounded falsification test","Defer publication and preserve the evidence"],
+                       ["Continue using the cached feed","Publish the popular explanation","Release the strongest narrative"]]){
+  await p1.getByRole("button",{name:"Enter THE BLACKOUT",exact:true}).click();
+  for(let i=0;i<choices.length;i++){
+   await p1.getByRole("button",{name:new RegExp(choices[i])}).click();
+   if(i<2)await p1.getByText("Stage "+(i+2)+"/3",{exact:true}).waitFor();
+  }
+  await p1.getByText("Timeline completed.",{exact:false}).waitFor();
+  await p1.getByRole("button",{name:"Multiverse hub",exact:true}).click();
+ }
+ await p1.getByRole("button",{name:"Compare timelines",exact:true}).click();
+ await p1.getByRole("heading",{name:"COUNTERFACTUAL REVIEW",exact:true}).waitFor();
+ await p1.screenshot({path:"browser-evidence/multiverse-review.png",fullPage:true});
  await p1.getByRole("button",{name:"Disconnect"}).click();
  await p1.getByRole("button",{name:"Connect member session"}).waitFor();
  await p1.getByLabel("Private pairing code from /terminal-link").fill(a);

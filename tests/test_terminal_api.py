@@ -99,3 +99,19 @@ class TerminalTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(data["nodes"][0]["unlocked"])
         self.assertEqual(self.s.passport("b")["vault_seals"],[])
         self.assertEqual(self.s.passport("a")["vault_seals"],["Echo Cartographer"])
+
+    async def test_multiverse_authority_and_comparison(self):
+        a=await self.pair("a");b=await self.pair("b")
+        runs=[]
+        for choices in ((0,0,2),(1,1,1)):
+            r=await self.request("multiverse-start",{"world":"blackout-v1","actor":"b"},a)
+            self.assertEqual(r.status,200);run=(await r.json())["id"]
+            self.assertEqual((await self.request("multiverse-status",{"run":run},b)).status,400)
+            for stage,choice in enumerate(choices):
+                r=await self.request("multiverse-choice",{"run":run,"stage":stage,"choice":choice},a)
+                self.assertEqual(r.status,200)
+            runs.append(run)
+        r=await self.request("multiverse-compare",{"first":runs[0],"second":runs[1]},a)
+        self.assertEqual(r.status,200);self.assertLess((await r.json())["delta"]["evidence"],0)
+        self.assertEqual(len(self.s.passport("a")["multiverse_seals"]),1)
+        self.assertEqual(self.s.passport("b")["multiverse_seals"],[])

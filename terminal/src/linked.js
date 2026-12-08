@@ -39,6 +39,8 @@ export function initLinked(){
   content.append(make("h3","Vault seals"));
   for(const seal of p.vault_seals||[])content.append(make("span",seal,"expedition-seal"));
   if(!(p.vault_seals||[]).length)content.append(make("p","Investigate a solo dossier to recover a seal.","fine"));
+  content.append(make("h3","Timeline seals"));
+  for(const seal of p.multiverse_seals||[])content.append(make("span",seal,"expedition-seal"));
   content.append(make("h3","Intelligence DNA"));
   for(const [topic,r] of Object.entries(data.dna))content.append(make("p",topic+" · Foundations "+r.initial_correct+"/"+r.initial_attempted+" · Transfer "+r.transfer_correct+"/"+r.transfer_attempted));
   if(!Object.keys(data.dna).length)content.append(make("p","No topic-level assessment evidence yet."));
@@ -236,7 +238,64 @@ export function initLinked(){
   content.append(map,make("p","Previously reached anonymous lore remains unlocked. No deadlines, prizes, or scarcity.","fine"),
    action("Investigate the Vault",vault),action("Assemble an expedition",expeditions));
  }
- const handlers={passport,mission,rooms,atlas,events,transfer,lab,progress,expeditions,vault,constellation};
+ async function multiverse(){
+  stopLive();
+  const r=await api("multiverse-hub");heading("MULTIVERSE");
+  content.append(make("p","One world. Different decisions. Distinct endings. Spend fictional analytical capacity wisely."));
+  for(const w of r.worlds){
+   const card=make("article",undefined,"expedition-card");
+   card.append(make("h3",w.title),make("p",w.premise),action("Enter "+w.title,async()=>showTimeline(await api("multiverse-start",{world:w.id}))));
+   content.append(card);
+  }
+  content.append(make("h3","Your timelines"));
+  for(const x of r.runs)content.append(action("Open "+x.title+" · "+(x.ending|| (x.abandoned?"Closed":"Active"))+" · "+x.id.slice(0,6),async()=>showTimeline(await api("multiverse-status",{run:x.id}))));
+  const completed=r.runs.filter(x=>x.complete);
+  if(completed.some((x,i)=>completed.slice(i+1).some(y=>y.world===x.world))){
+   const section=make("div",undefined,"expedition-card");
+   section.append(make("h3","Compare parallel timelines"));
+   const first=make("select"),second=make("select");
+   first.setAttribute("aria-label","First timeline");second.setAttribute("aria-label","Second timeline");
+   for(const x of completed){
+    for(const select of [first,second]){
+     const option=make("option",x.title+" · "+x.ending+" · "+x.id.slice(0,6));option.value=x.id;select.append(option);
+    }
+   }
+   second.selectedIndex=1;
+   section.append(first,second,action("Compare timelines",async()=>{
+    const data=await api("multiverse-compare",{first:first.value,second:second.value});
+    heading("COUNTERFACTUAL REVIEW");
+    for(const x of [data.first,data.second]){
+     const card=make("article",undefined,"expedition-card");card.append(make("h3",x.ending));
+     for(const h of x.history)card.append(make("p",h.choice+" — "+h.outcome));
+     card.append(make("p","Evidence "+x.evidence+" · Resilience "+x.resilience+" · Capacity "+x.capacity,"verdict"));content.append(card);
+    }
+    content.append(make("p","Second minus first: "+Object.entries(data.delta).map(([k,v])=>k+" "+(v>0?"+":"")+v).join(" · ")),make("p",data.qualification,"fine"),action("Multiverse hub",multiverse));
+   }));content.append(section);
+  }
+ }
+ async function showTimeline(r){
+  heading(r.title);content.append(make("p",r.premise));
+  const metrics=make("div",undefined,"timeline-metrics");
+  for(const [label,value] of [["Evidence",r.evidence],["Resilience",r.resilience],["Capacity",r.capacity]]){
+   const box=make("div",undefined,"timeline-metric");box.append(make("small",label),make("strong",String(value)));metrics.append(box);
+  }
+  content.append(metrics);
+  if(r.history.length)content.append(make("p",r.history.at(-1).outcome,"verdict"));
+  if(r.complete){
+   content.append(make("h3",r.ending),make("p","Timeline completed. Replay for a different ending; your seal is recorded once."));
+   for(const h of r.history)content.append(make("p",h.choice+" — "+h.outcome));
+  }else if(r.abandoned)content.append(make("p","Timeline closed."));
+  else{
+   content.append(make("h3",r.scene),make("p",r.briefing),make("p","Stage "+(r.stage+1)+"/"+r.stages,"eyebrow"));
+   for(const c of r.choices){
+    const button=action(c.label+" · cost "+c.cost,async()=>showTimeline(await api("multiverse-choice",{run:r.id,stage:r.stage,choice:c.index})));
+    button.disabled=!c.available;content.append(button);
+   }
+   content.append(action("Abandon timeline",async()=>content.append(action("Confirm abandon",async()=>{await api("multiverse-abandon",{run:r.id,confirm:true});await multiverse()}))));
+  }
+  content.append(action("Multiverse hub",multiverse));
+ }
+ const handlers={passport,mission,rooms,atlas,events,transfer,lab,progress,expeditions,vault,constellation,multiverse};
  // One opt-in room, no background-tab or hidden-panel polling; every request is
  // authenticated by the existing membership check. Busy user actions take priority.
  setInterval(()=>{

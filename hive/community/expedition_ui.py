@@ -4,6 +4,7 @@ import discord
 from discord import app_commands
 from .navigation import ActionView
 from .expedition_catalog import EPISODES
+from .multiverse import WORLDS
 
 GOLD=0xD4AF37
 
@@ -82,10 +83,10 @@ def register_expeditions(tree,guild,store):
         for room in available:
             e.add_field(name="RECRUITING // "+room["title"],value=f"{room['code']} · {room['participants']}/3 analysts",inline=False)
             buttons.append(("Join "+room["code"],lambda j,code=room["code"]:join.callback(j,code)))
-        for room in r["mine"][:2]:
+        for room in r["mine"][:1]:
             e.add_field(name="YOUR DOSSIER // "+room["title"],value=f"{room['code']} · {room['state']} · {room['correct']} supported decisions",inline=False)
             buttons.append(("Open "+room["code"],lambda j,code=room["code"]:status.callback(j,code)))
-        buttons.extend([("Mirage Vault",vault.callback),("Constellation",constellation.callback)])
+        buttons.extend([("Mirage Vault",vault.callback),("Constellation",constellation.callback),("Multiverse",multiverse.callback)])
         e.add_field(name="YOUR SEALS",value=" · ".join(r["seals"]) or "Complete your first expedition.",inline=False)
         e.set_footer(text="Participation is voluntary; no daily streaks or financial rewards.")
         await send(i,embed=e,view=action(i,buttons))
@@ -174,4 +175,69 @@ def register_expeditions(tree,guild,store):
                 value=x["lore"] if x["unlocked"] else f"Milestone: {x['threshold']} distinct investigators",inline=False)
         e.set_footer(text="Previously reached lore milestones remain unlocked. No deadlines or scarcity.")
         await send(i,embed=e,view=action(i,[("Mirage Vault",vault.callback),("Crew expeditions",hub.callback)]))
+    async def show_timeline(i,r):
+        e=discord.Embed(title="MULTIVERSE // "+r["title"],description=r["premise"],color=GOLD)
+        e.add_field(name="TIMELINE TELEMETRY",value=f"Evidence {r['evidence']} · Resilience {r['resilience']} · Capacity {r['capacity']}",inline=False)
+        buttons=[]
+        if r["history"]:
+            e.add_field(name="LAST CONSEQUENCE",value=r["history"][-1]["outcome"],inline=False)
+        if r["complete"]:
+            e.add_field(name="ENDING",value=r["ending"],inline=False)
+            e.set_footer(text="Replay to explore other outcomes. Fictional counters, not financial performance.")
+        elif r["abandoned"]:e.add_field(name="TIMELINE CLOSED",value="Start another simulation whenever you like.",inline=False)
+        else:
+            e.add_field(name=r["scene"],value=r["briefing"],inline=False)
+            for c in r["choices"]:
+                e.add_field(name=f"OPTION {chr(65+c['index'])}",value=c["label"]+f" · capacity cost {c['cost']}"+("" if c["available"] else " · unavailable"),inline=False)
+                if c["available"]:
+                    buttons.append(("Choose "+chr(65+c["index"]),lambda j,n=c["index"]:timeline_choice.callback(j,r["id"],r["stage"],n)))
+            e.set_footer(text="Use /expedition timeline-abandon to close this run. Choices are locked.")
+        buttons.append(("Multiverse hub",multiverse.callback))
+        await send(i,embed=e,view=action(i,buttons))
+    @group.command(name="multiverse",description="Explore parallel fictional research timelines")
+    async def multiverse(i:discord.Interaction):
+        r=await call(i,store.multiverse_hub)
+        if r is None:return
+        e=discord.Embed(title="NEXUS // MULTIVERSE",color=GOLD,description="Explore alternate outcomes with finite analytical capacity. Your decisions are recorded, not simulated after the fact.")
+        buttons=[]
+        for w in r["worlds"]:
+            e.add_field(name=w["title"],value=w["premise"],inline=False)
+            buttons.append(("Enter "+w["title"],lambda j,id=w["id"]:timeline_start.callback(j,id)))
+        for x in r["runs"]:
+            e.add_field(name=x["title"]+" // "+(x.get("ending") or ("Closed" if x["abandoned"] else "Active")),value=x["id"]+f"\nEvidence {x['evidence']} · Resilience {x['resilience']} · Capacity {x['capacity']}",inline=False)
+            buttons.append(("Open "+x["id"][:8],lambda j,id=x["id"]:timeline_status.callback(j,id)))
+        buttons.append(("Expedition archive",hub.callback))
+        e.set_footer(text="Compare two completed runs with /expedition timeline-compare. No XP farming.")
+        await send(i,embed=e,view=action(i,buttons))
+    @group.command(name="timeline-start",description="Start a new fictional world")
+    @app_commands.choices(world=[app_commands.Choice(name=v.title,value=k) for k,v in WORLDS.items()])
+    async def timeline_start(i:discord.Interaction,world:str):
+        r=await call(i,store.multiverse_start,world)
+        if r is not None:await show_timeline(i,r)
+    @group.command(name="timeline-status",description="Resume your own timeline")
+    async def timeline_status(i:discord.Interaction,run:str):
+        r=await call(i,store.multiverse_status,run)
+        if r is not None:await show_timeline(i,r)
+    @group.command(name="timeline-choice",description="Commit a stage-specific timeline decision")
+    async def timeline_choice(i:discord.Interaction,run:str,stage:app_commands.Range[int,0,2],choice:app_commands.Range[int,0,2]):
+        r=await call(i,store.multiverse_choose,run,stage,choice)
+        if r is not None:await show_timeline(i,r)
+    @group.command(name="timeline-compare",description="Compare two of your completed timelines in the same world")
+    async def timeline_compare(i:discord.Interaction,first:str,second:str):
+        r=await call(i,store.multiverse_compare,first,second)
+        if r is None:return
+        e=discord.Embed(title="MULTIVERSE // COUNTERFACTUAL REVIEW",color=GOLD,description=r["world"])
+        for k in ("first","second"):
+            x=r[k]
+            e.add_field(name=k.upper()+" // "+x["ending"],value="\n".join(h["choice"] for h in x["history"])+f"\nEvidence {x['evidence']} · Resilience {x['resilience']} · Capacity {x['capacity']}",inline=False)
+        e.add_field(name="SECOND MINUS FIRST",value=" · ".join(f"{k} {v:+d}" for k,v in r["delta"].items()),inline=False)
+        e.set_footer(text=r["qualification"])
+        await send(i,embed=e,view=action(i,[("Multiverse hub",multiverse.callback)]))
+    @group.command(name="timeline-abandon",description="Explicitly close an unfinished timeline")
+    async def timeline_abandon(i:discord.Interaction,run:str,confirm:bool=False):
+        if not confirm:
+            if await begin(i):await send(i,"Use confirm:true to abandon this timeline.")
+            return
+        r=await call(i,store.multiverse_abandon,run)
+        if r:await send(i,"Timeline closed. No participation penalty.")
     return group
