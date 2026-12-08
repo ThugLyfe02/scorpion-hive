@@ -42,3 +42,5 @@ MMO or GPU engine. No live Mac upgrade or real Discord Activity verification.
 Experimental WebGL HQ mode transforms original world-space triangles in a vertex shader and uses depth testing, with a software perspective fallback. Actual physical GPU acceleration and frame rate are device-dependent; CI may use software WebGL. No external assets or added package dependencies.
 
 Shared campus now renders aggregate civic district construction from server snapshots, refreshed by the separate bounded persistence loop. Loopback transport qualification creates sixteen actual authenticated sockets in four rooms, rejects a seventeenth, and measures 320 input acknowledgements. Injected membership and temporary SQLite mean this is synthetic local network evidence, not real Discord/internet capacity.
+
+The socket qualification also navigates two of the sixteen authenticated synthetic peers to distinct pads via movement commands, waits for the durable record, and asserts that the other fifteen enrolled profiles did not receive the milestone. This is an integration test, not production user activity.

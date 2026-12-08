@@ -41,24 +41,47 @@ async def qualify():
                     response=await overflow.receive(timeout=5)
                     assert response.type in (WSMsgType.CLOSE,WSMsgType.CLOSED,WSMsgType.CLOSING)
                 finally:await overflow.close()
-                async def exercise(ws):
+                sequence=[0]*16
+                async def command(i,mask):
+                    await asyncio.sleep(.05)
+                    ws=sockets[i];seq=sequence[i];sequence[i]+=1
+                    await ws.send_json({"seq":seq,"mask":mask})
+                    while True:
+                        r=await ws.receive_json(timeout=5)
+                        if r["ack"]>=seq:return r
+                async def axis(i,coordinate,target):
+                    r=await command(i,0)
+                    for _ in range(100):
+                        p=next(p for p in r["players"] if p["slot"]==i%4)
+                        delta=target-p[coordinate]
+                        if abs(delta)<=14:
+                            await command(i,0);return
+                        mask=(8 if delta>0 else 4) if coordinate=="x" else (2 if delta>0 else 1)
+                        await asyncio.sleep(.05);r=await command(i,mask)
+                    raise AssertionError("Physical route did not converge")
+                await axis(0,"x",170);await axis(0,"y",130)
+                await axis(1,"x",378);await axis(1,"y",130);await axis(1,"x",790);await axis(1,"y",510)
+                # Drain snapshots until the server confirms durable evidence.
+                for _ in range(80):
+                    snap=await sockets[0].receive_json(timeout=5)
+                    if snap.get("recorded"):break
+                else:raise AssertionError("Cooperative evidence was not persisted")
+                assert all(store.passport(a)["genesis_convergence"]==(i<2) for i,a in enumerate(actors))
+                async def exercise(i,ws):
                     observed=[]
-                    for seq in range(20):
+                    for n in range(20):
                         start=time.perf_counter()
-                        await ws.send_json({"seq":seq,"mask":8 if seq<10 else 0})
-                        while True:
-                            r=await ws.receive_json(timeout=4)
-                            assert len(r["players"])==4
-                            if r["ack"]>=seq:break
+                        r=await command(i,8 if n<10 else 0)
+                        assert len(r["players"])==4
                         observed.append((time.perf_counter()-start)*1000)
                         await asyncio.sleep(.05)
                     return observed
-                for result in await asyncio.gather(*(exercise(ws) for ws in sockets)):latencies.extend(result)
+                for result in await asyncio.gather(*(exercise(i,ws) for i,ws in enumerate(sockets))):latencies.extend(result)
                 for ws in sockets:await ws.close()
                 sockets.clear()
             ordered=sorted(latencies)
             return {"schema":"campus-loopback-socket-v1","rooms":4,"players":16,
-                    "acknowledged_inputs":len(latencies),"overflow_refused":True,
+                    "acknowledged_inputs":len(latencies),"overflow_refused":True,"physical_relay_recorded":True,"exact_award_recipients":2,
                     "p50_ack_ms":round(ordered[len(ordered)//2],3),
                     "p95_ack_ms":round(ordered[(95*len(ordered)+99)//100-1],3),
                     "max_ack_ms":round(ordered[-1],3),
