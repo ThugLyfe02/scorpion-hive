@@ -23,6 +23,9 @@ class InfiniteArchive:
               draft TEXT REFERENCES archive_drafts(id) ON DELETE CASCADE,
               reviewer TEXT NOT NULL, verdict TEXT NOT NULL CHECK(verdict IN('approve','reject')),
               occurred REAL NOT NULL, PRIMARY KEY(draft,reviewer));
+            CREATE TABLE IF NOT EXISTS archive_retirements(
+              draft TEXT PRIMARY KEY REFERENCES archive_drafts(id) ON DELETE CASCADE,
+              reviewer TEXT NOT NULL, reason TEXT NOT NULL, occurred REAL NOT NULL);
             CREATE TABLE IF NOT EXISTS archive_attempts(
               draft TEXT REFERENCES archive_drafts(id) ON DELETE CASCADE,
               actor TEXT REFERENCES profiles(actor) ON DELETE CASCADE,
@@ -74,6 +77,15 @@ class InfiniteArchive:
             self._profile(db,actor);r=self._archive_row(db,id)
             if r["actor"]!=actor:raise ValueError("Only the author may withdraw.")
             db.execute("UPDATE archive_drafts SET state='withdrawn' WHERE id=?",(id,))
+            return True
+    def archive_retire(self,reviewer,id,reason,operators):
+        if str(reviewer) not in {str(x) for x in operators}:raise ValueError("Founder authorization required.")
+        if not isinstance(reason,str) or not 5<=len(reason.strip())<=300:raise ValueError("Bounded moderation reason required.")
+        with self.tx() as db:
+            r=self._archive_row(db,id)
+            if r["state"]!="published":raise ValueError("Only published content can be retired.")
+            db.execute("UPDATE archive_drafts SET state='withdrawn' WHERE id=?",(id,))
+            db.execute("INSERT INTO archive_retirements VALUES(?,?,?,?)",(id,str(reviewer),reason.strip(),self.clock()))
             return True
     def archive_hub(self,actor):
         with self.read_tx() as db:

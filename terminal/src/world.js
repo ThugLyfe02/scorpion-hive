@@ -16,10 +16,17 @@ export function worldExperiences({api,content,heading,make,action,stopLive}){
    x.append(progress,make("p",d.support+"/"+d.threshold+" distinct supporters","fine"));
    if(d.eligible&&!d.contributed)x.append(action("Support "+d.id,async()=>{await api("world-support",{district:d.id});await civilization()}));
    else x.append(make("p",d.contributed?"Your contribution recorded.":"Complete the corresponding learning experience first.","fine"));
+   if(d.unlocked)x.append(action("Recover transmission",async()=>showDispatch(await api("world-dispatch",{district:d.id}))));
    grid.append(x);
   }
   content.append(grid,make("p","Oracle → Observatory · Multiverse → Citadel · Tribunal → Forum · Vault → Atlas","fine"),
    action("Enter the Tribunal",tribunal),action("Genesis Olympiad",olympiad),action("Infinite Archive",archive),action("Collective discovery",discovery));
+ }
+ async function showDispatch(r){
+  heading(r.title);content.append(make("p",r.prompt,"brief"));
+  if(r.complete)content.append(make("p",r.correct?"Supported conclusion":"Learning opportunity","verdict"),make("p",r.explanation));
+  else r.choices.forEach((c,n)=>content.append(action(c,async()=>showDispatch(await api("world-dispatch-answer",{district:r.id,choice:n})))));
+  content.append(action("Civilization",civilization));
  }
  async function tribunal(){
   const {hearings}=await api("world-tribunal");heading("TRIBUNAL");

@@ -47,7 +47,7 @@ def app_for(store,static_root,check_member):
                 if not isinstance(body,dict):return await error("Invalid request.",400)
             except (ValueError,web.HTTPException):return await error("Invalid request.",400)
             action=request.match_info["action"]
-            if action not in {"pair","passport","mission","answer","rooms","join","room","vote","atlas","events","progress","transfer","transfer-answer","lessons","lesson","lesson-answer","expedition-hub","expedition-create","expedition-join","expedition-start","expedition-status","expedition-reveal","expedition-vote","expedition-leave","vault-hub","vault-open","vault-inspect","vault-answer","constellation","multiverse-hub","multiverse-start","multiverse-status","multiverse-choice","multiverse-compare","multiverse-abandon","oracle-hub","oracle-open","oracle-answer","world-city","world-support","world-tribunal","world-hearing","world-hearing-choice","world-events","world-event-open","world-event-answer","world-event-visibility","world-event-results","world-archive","world-challenge","world-challenge-answer","world-discovery","logout"}:
+            if action not in {"pair","passport","mission","answer","rooms","join","room","vote","atlas","events","progress","transfer","transfer-answer","lessons","lesson","lesson-answer","expedition-hub","expedition-create","expedition-join","expedition-start","expedition-status","expedition-reveal","expedition-vote","expedition-leave","vault-hub","vault-open","vault-inspect","vault-answer","constellation","multiverse-hub","multiverse-start","multiverse-status","multiverse-choice","multiverse-compare","multiverse-abandon","oracle-hub","oracle-open","oracle-answer","world-city","world-support","world-tribunal","world-hearing","world-hearing-choice","world-events","world-event-open","world-event-answer","world-event-visibility","world-event-results","world-archive","world-challenge","world-challenge-answer","world-discovery","world-dispatch","world-dispatch-answer","logout"}:
                 return await error("Unknown member action.",404)
             if action=="pair":
                 try:
@@ -171,6 +171,10 @@ def app_for(store,static_root,check_member):
                     result=await asyncio.to_thread(store.archive_answer,actor,body.get("id"),body.get("answer"))
                 elif action=="world-discovery":
                     result=await asyncio.to_thread(store.collective_discovery,actor)
+                elif action=="world-dispatch":
+                    result=await asyncio.to_thread(store.city_dispatch,actor,body.get("district"))
+                elif action=="world-dispatch-answer":
+                    result=await asyncio.to_thread(store.city_dispatch_answer,actor,body.get("district"),body.get("choice"))
                 elif action=="logout":
                     await asyncio.to_thread(store.revoke_terminal,actor)
                     result={"revoked":True}

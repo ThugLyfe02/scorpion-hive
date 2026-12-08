@@ -12,6 +12,22 @@ DISTRICTS={
  "forum":("TRIBUNAL FORUM","Investigate claims, dissent and establish a culture of corroboration.",3),
  "atlas":("INFINITE ATLAS","Preserve lessons and build a shared map of knowledge.",3),
 }
+# These dispatches become playable only when the community constructs a district.
+DISPATCHES={
+ "observatory":("THE TIME FRACTURE","A fictional sensor report is corrected after a decision. Which record belongs in a point-in-time evaluation?",
+    ("The corrected report regardless of timing","The report available at the decision","The report with the largest signal"),1,
+    "A valid decision-time record excludes information published later."),
+ "citadel":("THE BROKEN SHIELD","A recovery worker finds an uncertain side effect after a crash. What is the strongest immediate step?",
+    ("Reconcile against authoritative state and fence stale leases","Replay every operation","Assume that timeout means no side effect"),0,
+    "Recovery must distinguish an uncertain external outcome from a confirmed failure."),
+ "forum":("THE FINAL DISSENT","A council has two competing interpretations and insufficient independent evidence. What is the strongest disposition?",
+    ("Publish the interpretation with the most supporters","Reject both forever","Record uncertainty and specify what evidence would resolve the dispute"),2,
+    "A bounded disposition separates the present evidence from future tests."),
+ "atlas":("THE LIVING INDEX","A source is withdrawn. One finding depends on it while another has independent evidence. What should happen?",
+    ("Delete the entire index","Invalidate the dependent finding and preserve the independent one","Keep all conclusions active"),1,
+    "Dependency-aware invalidation preserves unrelated knowledge and flags affected conclusions."),
+}
+
 @dataclass(frozen=True)
 class Hearing:
     claim:str
@@ -55,6 +71,10 @@ class Civilization:
             CREATE TABLE IF NOT EXISTS city_support(
               actor TEXT REFERENCES profiles(actor) ON DELETE CASCADE,
               district TEXT NOT NULL, created REAL NOT NULL, PRIMARY KEY(actor,district));
+            CREATE TABLE IF NOT EXISTS city_dispatches(
+              actor TEXT REFERENCES profiles(actor) ON DELETE CASCADE,
+              district TEXT NOT NULL,choice INTEGER NOT NULL CHECK(choice BETWEEN 0 AND 2),
+              occurred REAL NOT NULL,PRIMARY KEY(actor,district));
             CREATE TABLE IF NOT EXISTS city_unlocks(
               district TEXT PRIMARY KEY, unlocked REAL NOT NULL);
             """)
@@ -128,8 +148,26 @@ class Civilization:
             count=db.execute("SELECT COUNT(*) FROM city_support WHERE district=?",(district,)).fetchone()[0]
             if count>=DISTRICTS[district][2]:db.execute("INSERT OR IGNORE INTO city_unlocks VALUES(?,?)",(district,self.clock()))
             return self._city_view(db,actor)
+    def _city_dispatch(self,db,actor,district):
+        self._profile(db,actor)
+        if not isinstance(district,str) or district not in DISPATCHES:raise ValueError("Unknown district.")
+        if not db.execute("SELECT 1 FROM city_unlocks WHERE district=?",(district,)).fetchone():raise ValueError("District not constructed yet.")
+        title,prompt,choices,answer,explanation=DISPATCHES[district]
+        row=db.execute("SELECT choice FROM city_dispatches WHERE actor=? AND district=?",(actor,district)).fetchone()
+        result={"id":district,"title":title,"prompt":prompt,"choices":choices,"complete":row is not None}
+        if row is not None:result.update({"correct":row[0]==answer,"explanation":explanation})
+        return result
+    def city_dispatch(self,actor,district):
+        with self.read_tx() as db:return self._city_dispatch(db,actor,district)
+    def city_dispatch_answer(self,actor,district,choice):
+        if type(choice) is not int or choice not in range(3):raise ValueError("Invalid answer.")
+        with self.tx() as db:
+            self._city_dispatch(db,actor,district)
+            db.execute("INSERT OR IGNORE INTO city_dispatches VALUES(?,?,?,?)",(actor,district,choice,self.clock()))
+            return self._city_dispatch(db,actor,district)
     def _passport(self,db,actor):
         p=super()._passport(db,actor)
         p["tribunal_completed"]=db.execute("SELECT COUNT(*) FROM tribunal_runs WHERE actor=? AND completed IS NOT NULL",(actor,)).fetchone()[0]
         p["city_contributions"]=[DISTRICTS[r[0]][0] for r in db.execute("SELECT district FROM city_support WHERE actor=? ORDER BY district",(actor,))]
+        p["district_dispatches"]=db.execute("SELECT COUNT(*) FROM city_dispatches WHERE actor=?",(actor,)).fetchone()[0]
         return p

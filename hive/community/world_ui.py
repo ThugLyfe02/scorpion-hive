@@ -27,6 +27,8 @@ def register_world(group,guild,store,operators=(),grok=None):
         for x in r["districts"]:
             e.add_field(name=("◆ " if x["unlocked"] else "◇ ")+x["title"],value=x["description"]+f"\n{x['support']}/{x['threshold']} supporters · "+("Contributed" if x["contributed"] else "Eligible" if x["eligible"] else "Complete prerequisite experience"),inline=False)
             if x["eligible"] and not x["contributed"]:buttons.append(("Support "+x["id"],lambda j,k=x["id"]:support.callback(j,k)))
+        # District dispatches are available from the direct grouped command.
+        e.add_field(name="UNLOCKED CONTENT",value="Use /expedition district with an unlocked district ID to play its recovered transmission.",inline=False)
         buttons.extend([("Tribunal",tribunal.callback),("Olympiad",olympiad.callback),("Infinite Archive",archive.callback),("Collective discovery",discovery.callback)])
         e.set_footer(text="Oracle → Observatory · Multiverse → Citadel · Tribunal → Forum · Vault → Atlas")
         await send(i,embed=e,view=view(i,buttons))
@@ -213,4 +215,35 @@ def register_world(group,guild,store,operators=(),grok=None):
         for x in r["discoveries"]:e.add_field(name=x["title"],value="Unlocked" if x["unlocked"] else "Awaiting evidence",inline=False)
         e.set_footer(text=r["qualification"])
         await send(i,embed=e,view=view(i,[("Infinite Archive",archive.callback),("Civilization",city.callback)]))
+    @world.command(name="creator-retire",description="Founder: remove a published challenge for a recorded moderation reason")
+    async def retire(i:discord.Interaction,id:str,reason:str,confirm:bool=False):
+        if not confirm:
+            if await begin(i,True):await send(i,"Use confirm:true to retire published content.")
+            return
+        r=await call(i,store.archive_retire,id,reason,operators,admin=True)
+        if r:await send(i,"Published challenge retired. Existing records are retained until erasure.")
+    @world.command(name="metrics",description="Founder: inspect aggregate engagement and rolling completion evidence")
+    async def metrics(i:discord.Interaction):
+        if not await begin(i,True):return
+        from .engagement import engagement
+        r=await asyncio.to_thread(engagement,store)
+        e=embed("NEXUS // ENGAGEMENT EVIDENCE",f"Enrolled: {r['enrolled']} · distinct completers: {r['distinct_completers']}")
+        for name in ("current_7d","previous_7d"):
+            x=r[name];e.add_field(name=name.replace("_"," "),value=f"{x['members']} members · {x['completions']} completion records")
+        for x in r["features"]:e.add_field(name=x["feature"],value=f"{x['distinct_members']} members · {x['completions']} records")
+        e.set_footer(text=r["qualification"])
+        await send(i,embed=e)
+    @group.command(name="district",description="Play a transmission unlocked by community construction")
+    async def district(i:discord.Interaction,district:str,answer:app_commands.Range[int,0,2]=None):
+        r=await call(i,store.city_dispatch,district) if answer is None else await call(i,store.city_dispatch_answer,district,answer)
+        if r is None:return
+        e=embed("CIVILIZATION // "+r["title"],r["prompt"]);buttons=[]
+        if r["complete"]:e.add_field(name="TRANSMISSION RESOLVED",value=("Supported. " if r["correct"] else "Learning opportunity. ")+r["explanation"],inline=False)
+        else:
+            for n,c in enumerate(r["choices"]):
+                e.add_field(name=chr(65+n),value=c,inline=False)
+                buttons.append(("Choose "+chr(65+n),lambda j,n=n:district_command.callback(j,r["id"],n)))
+        buttons.append(("Civilization",city.callback))
+        await send(i,embed=e,view=view(i,buttons))
+    district_command=district
     return world
