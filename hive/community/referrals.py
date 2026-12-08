@@ -37,6 +37,8 @@ class Referrals:
               joined REAL NOT NULL,claimed REAL NOT NULL,qualified REAL,
               CHECK(invitee<>sponsor));
             CREATE INDEX IF NOT EXISTS referral_sponsor ON referral_claims(sponsor,qualified);
+            CREATE TABLE IF NOT EXISTS referral_withdrawals(
+              invitee TEXT PRIMARY KEY REFERENCES profiles(actor) ON DELETE CASCADE);
             CREATE TABLE IF NOT EXISTS referral_awards(
               actor TEXT PRIMARY KEY REFERENCES profiles(actor) ON DELETE CASCADE,
               earned REAL NOT NULL);
@@ -79,6 +81,8 @@ class Referrals:
         with self.tx() as db:
             profile=self._profile(db,actor);now=self.clock()
             self._referral_times(joined,created,now)
+            if db.execute("SELECT 1 FROM referral_withdrawals WHERE invitee=?",(actor,)).fetchone():
+                raise ValueError("Referral attribution was withdrawn for this profile.")
             old=db.execute("SELECT sponsor,joined FROM referral_claims WHERE invitee=?",(actor,)).fetchone()
             sponsor=db.execute("SELECT sponsor,issued FROM referral_codes WHERE code=?",(code,)).fetchone()
             if not sponsor or sponsor["sponsor"]==actor:raise ValueError("A valid code from another member is required.")
@@ -112,8 +116,10 @@ class Referrals:
     def referral_withdraw(self,actor):
         with self.tx() as db:
             self._profile(db,actor)
-            # Withdraw consent; no tracking record or secret identity tombstone remains.
-            return bool(db.execute("DELETE FROM referral_claims WHERE invitee=?",(actor,)).rowcount)
+            # Remove sponsor association; retain only per-profile opt-out until erasure.
+            changed=bool(db.execute("DELETE FROM referral_claims WHERE invitee=?",(actor,)).rowcount)
+            if changed:db.execute("INSERT OR IGNORE INTO referral_withdrawals VALUES(?)",(actor,))
+            return changed
     def _bonus_view(self,db,actor):
         self._profile(db,actor)
         if not db.execute("SELECT 1 FROM referral_awards WHERE actor=?",(actor,)).fetchone():raise ValueError("Earn the TRIAD award first.")

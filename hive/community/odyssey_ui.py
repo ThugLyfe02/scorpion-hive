@@ -192,4 +192,6 @@ def register_odyssey(tree,parent,guild,store):
     async def recovery_answer(i:discord.Interaction,kind:str,value:str):
         r=await call(i,store.recovery_answer,kind,value)
         if r is not None:await show_recovery(i,r)
+    from .referral_ui import register_referrals
+    register_referrals(group,guild,store)
     return group

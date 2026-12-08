@@ -63,6 +63,7 @@ class ReferralsTest(unittest.TestCase):
         self.now+=DAY
         for a in ("a","b","c"):s.referral_activate(a,self.joined,self.created)
         self.assertTrue(s.referral_withdraw("a"))
+        with self.assertRaises(ValueError):s.referral_claim("a",self.other,self.joined,self.created,True)
         s.erase("b")
         r=s.referral_status("sponsor")
         self.assertEqual(r["qualified"],1);self.assertEqual(r["award"],SEAL)
