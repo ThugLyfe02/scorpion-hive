@@ -7,7 +7,10 @@ export const PORTALS=Object.freeze([
  {id:"swarm",title:"THE SWARM",subtitle:"Defense simulator",x:1060,y:175,color:"#ff997f"},
  {id:"scenario",title:"BLACK SWAN",subtitle:"Scenario theatre",x:220,y:625,color:"#e7c676"},
  {id:"transfer",title:"POLYMATH",subtitle:"Reasoning laboratory",x:640,y:625,color:"#91ddc1"},
- {id:"linked",title:"NEXUS",subtitle:"Official member terminal",x:1060,y:625,color:"#e7c676"}
+ {id:"linked",title:"NEXUS",subtitle:"Official member terminal",x:1060,y:625,color:"#e7c676"},
+ {id:"chronos",title:"CHRONOS",subtitle:"Temporal laboratory",x:220,y:400,color:"#c5a9ff"},
+ {id:"phantom",title:"PHANTOM ZERO",subtitle:"Stealth facility",x:1060,y:400,color:"#84dcff"},
+ {id:"studio",title:"FOUNDRY STUDIO",subtitle:"Creator workshop",x:460,y:400,color:"#e7c676"}
 ]);
 export const WALLS=Object.freeze([
  {x:0,y:0,w:WIDTH,h:36},{x:0,y:HEIGHT-36,w:WIDTH,h:36},{x:0,y:36,w:36,h:HEIGHT-72},{x:WIDTH-36,y:36,w:36,h:HEIGHT-72},

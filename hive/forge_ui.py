@@ -14,7 +14,7 @@ def register_forge(tree,guild,operators,forge):
         if not await begin(i):return
         try:r=await asyncio.to_thread(forge.prepare,str(i.user.id),feedback,probe)
         except ValueError as e:return await send(i,str(e))
-        await send(i,"Work package prepared. Evidence digest: "+r+" · probes: "+", ".join(sorted(PROBES))+"."")
+        await send(i,"Work package prepared. Evidence digest: "+r+" · probes: "+", ".join(sorted(PROBES))+".")
     @tree.command(name="forge-inspect",description="Founder: inspect exact work package evidence",guild=guild)
     async def inspect(i:discord.Interaction,feedback:int=0):
         if not await begin(i):return

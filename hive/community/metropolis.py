@@ -35,7 +35,7 @@ class Metropolis:
               district TEXT NOT NULL,occurred REAL NOT NULL,
               PRIMARY KEY(actor,district));
             """)
-    def record_convergence(self,actors):
+    def record_convergence(self,actors,bindings=None):
         """Internal simulation completion callback; never exposed as member API.
         Only the exact distinct participants who occupied the pads qualify.
         Replayed callbacks are idempotent. Erased profiles are never recreated.
@@ -44,6 +44,10 @@ class Metropolis:
         if len(actors)!=2:raise ValueError("Exactly two distinct relay occupants required.")
         with self.tx() as db:
             for a in actors:self._profile(db,a)
+            if bindings is not None:
+                if len(bindings)!=2 or not db.execute("SELECT enabled FROM campus_policy WHERE id=1").fetchone()[0]:raise ValueError("Campus not eligible.")
+                for a,key in zip(actors,bindings):
+                    if not db.execute("SELECT 1 FROM terminal_access WHERE actor=? AND hash=? AND kind='session' AND expires>?",(a,key,self.clock())).fetchone():raise ValueError("Original session no longer eligible.")
             db.executemany("INSERT OR IGNORE INTO genesis_convergence VALUES(?,?)",
                            [(a,self.clock()) for a in actors])
     def _metropolis(self,db,actor):

@@ -17,7 +17,7 @@ export function slide(body,dx,dy,blocked,maxStep=5){
  }
  return body;
 }
-export const INPUTS=Object.freeze(["up","down","left","right","attack","dash","boost","brake","crouch","decoy"]);
+export const INPUTS=Object.freeze(["up","down","left","right","attack","dash","boost","brake","crouch","decoy","sprint"]);
 export function pack(input){return INPUTS.reduce((m,k,i)=>m|(input[k]?1<<i:0),0)}
 export function unpack(mask){
  if(!Number.isInteger(mask)||mask<0||mask>=1<<INPUTS.length)throw Error("Invalid input frame");

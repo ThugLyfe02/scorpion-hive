@@ -11,7 +11,7 @@ export function initHQ(navigate){
  function sync(){
   const p=nearby(h);el("hq-enter").disabled=!p;el("hq-enter").textContent=p?"Enter "+p.title:"Approach a portal";
   el("hq-location").textContent=p?p.title+" // "+p.subtitle:"CENTRAL ATRIUM";
-  el("hq-visited").textContent=h.visited.size+"/6";
+  el("hq-visited").textContent=h.visited.size+"/"+PORTALS.length;
   canvas.dataset.x=h.x.toFixed(2);canvas.dataset.y=h.y.toFixed(2);canvas.dataset.ticks=String(h.ticks);
  }
  function poly(points,fill,stroke){ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.stroke()}}
@@ -32,8 +32,8 @@ export function initHQ(navigate){
    ctx.strokeStyle="#ffffff08";ctx.strokeRect(a+.5,b+.5,39,39);
   }
   for(const p of PORTALS){
-   const top=p.y<400,xx=p.x-170,yy=top?50:505;
-   ctx.fillStyle=p.color+"0c";ctx.fillRect(xx,yy,340,240);ctx.strokeStyle=p.color+"55";ctx.lineWidth=2;ctx.strokeRect(xx,yy,340,240);
+   const middle=p.y===400,top=p.y<400,xx=p.x-(middle?80:170),yy=middle?330:top?50:505;
+   ctx.fillStyle=p.color+"0c";ctx.fillRect(xx,yy,middle?160:340,middle?140:240);ctx.strokeStyle=p.color+"55";ctx.lineWidth=2;ctx.strokeRect(xx,yy,middle?160:340,middle?140:240);
    glow(p.x,p.y,105,p.color+"29");
    ctx.save();ctx.translate(p.x,p.y);ctx.rotate(t*.25);
    for(let n=0;n<3;n++){ctx.strokeStyle=p.color+(n===0?"cc":"55");ctx.lineWidth=n===0?3:1;ctx.beginPath();ctx.arc(0,0,33+n*9,n*.6,n*.6+Math.PI*1.6);ctx.stroke()}

@@ -4,6 +4,7 @@ The aiohttp event loop exclusively owns room state. Clients supply direction
 bits, never coordinates, elapsed time, collision outcomes or rewards.
 """
 import asyncio
+import hashlib
 import math
 import re
 import secrets
@@ -37,6 +38,7 @@ class Pilot:
     mask:int=0
     until:float=0
     next_input:float=0
+    binding:str=""
 
 @dataclass
 class Room:
@@ -55,7 +57,7 @@ class Campus:
         self.rooms={}
         self.sockets=set()
         self.metrics={"rooms_created":0,"connections":0,"inputs":0,"rejected":0,"cooperative_completions":0,"ticks":0}
-    def join(self,actor,code,suit,consent):
+    def join(self,actor,code,suit,consent,binding=""):
         if consent is not True:raise ValueError("Presence consent required.")
         if any(actor in r.pilots for r in self.rooms.values()):raise ValueError("Already connected.")
         if code is None:
@@ -66,7 +68,7 @@ class Campus:
         else:room=self.rooms[code]
         if len(room.pilots)>=MAX_PEERS:raise ValueError("Room full.")
         slot=next(i for i in range(MAX_PEERS) if all(p.slot!=i for p in room.pilots.values()))
-        p=Pilot(slot,140+slot*40,320,suit)
+        p=Pilot(slot,140+slot*40,320,suit,binding=binding)
         room.pilots[actor]=p;self.metrics["connections"]+=1
         return room,p
     def leave(self,actor,expected=None):
@@ -127,7 +129,7 @@ def install_campus(app,store,check_member):
                             if not all(room.pilots.get(a) is p for a,p in zip(room.occupants,room.witnesses)):continue
                             checks=await asyncio.gather(*(asyncio.wait_for(check_member(a),3) for a in room.occupants))
                             if all(checks) and all(room.pilots.get(a) is p for a,p in zip(room.occupants,room.witnesses)):
-                                await asyncio.to_thread(store.record_convergence,room.occupants)
+                                await asyncio.to_thread(store.record_convergence,room.occupants,tuple(p.binding for p in room.witnesses))
                                 room.persisted=True
                         except Exception:
                             # Fail closed, retain the room-local outcome, retry boundedly.
@@ -162,7 +164,7 @@ def install_campus(app,store,check_member):
             avatar=await asyncio.to_thread(store.avatar,actor)
             # Revalidate after the external membership check.
             if await asyncio.to_thread(store.terminal_actor,token)!=actor:raise ValueError("Session changed.")
-            room,pilot=campus.join(actor,hello["code"],avatar["equipped"]["suit"],hello["consent"])
+            room,pilot=campus.join(actor,hello["code"],avatar["equipped"]["suit"],hello["consent"],hashlib.sha256(token.encode("ascii")).hexdigest())
             observe()
             await asyncio.wait_for(ws.send_json({"type":"welcome","width":WIDTH,"height":HEIGHT,"walls":WALLS,"pads":PADS,**{k:v for k,v in campus.view(room,pilot).items() if k!="type"}}),2)
             async def receive():

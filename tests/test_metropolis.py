@@ -22,3 +22,19 @@ class MetropolisTest(unittest.TestCase):
             s.metropolis_support("b","convergence");s.erase("b")
             self.assertEqual(s.metropolis("a")["unlocked"],0)
             with s.read_tx() as db:self.assertEqual(db.execute("SELECT COUNT(*) FROM genesis_convergence").fetchone()[0],1)
+
+    def test_completion_transaction_checks_exact_session_and_policy(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as d:
+            s=Research(Path(d)/"db")
+            for a in ("a","b"):s.enroll(a,"initiate")
+            keys=[hashlib.sha256(s.exchange_pair(s.issue_pair(a)).encode()).hexdigest() for a in ("a","b")]
+            s.revoke_terminal("b")
+            with self.assertRaises(ValueError):s.record_convergence(("a","b"),keys)
+            self.assertFalse(s.passport("a")["genesis_convergence"])
+            keys[1]=hashlib.sha256(s.exchange_pair(s.issue_pair("b")).encode()).hexdigest()
+            s.campus_control("1",{"1","2"},"pause",0)
+            with self.assertRaises(ValueError):s.record_convergence(("a","b"),keys)
+            s.campus_control("1",{"1","2"},"stage",1);s.campus_control("2",{"1","2"},"approve",2)
+            s.record_convergence(("a","b"),keys)
+            self.assertTrue(s.passport("b")["genesis_convergence"])
