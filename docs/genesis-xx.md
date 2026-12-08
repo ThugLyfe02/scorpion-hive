@@ -1,0 +1,26 @@
+# GENESIS XX / SOVEREIGN
+
+## Reviewed Studio publication
+The server independently validates a strict 21x15 non-executable tile format,
+canonicalizes geometry, checks all objectives reachable, and seals title/map/
+qualification in an immutable digest. A map needs two nonauthor founder approvals.
+Use /expedition world creator-queue maps:true, then creator-inspect and
+creator-review. Inspect exports the exact map JSON for local Studio playtest.
+Members submit current drafts or JSON through FOUNDRY / Custom map library.
+Pending maps are private; withdrawal and moderation remove public access.
+Existing exported copies cannot be revoked. Local custom maps have no enemy
+AI, official scores or rewards. No arbitrary code or external assets.
+## Resume
+Interrupted campus transports can reserve their exact slot and position for
+20 seconds. Same still-valid bearer session, explicit presence consent and
+fresh membership/policy checks required. No ghost avatars, movement resets,
+no relay credit from a disconnected occupant. Intentional leave releases
+slots. Process restarts discard reservations. No offline persistence.
+## Release quality
+Release evidence v2 requires six exact-head workflow attempts, repository and
+PR association and repeated head checks. Existing v1 evidence cannot be
+approved under v2; already registered immutable SHA must be superseded with
+a new candidate. GitHub API results that omit required PR association fail
+closed; actual live operator credential verification is not performed.
+Three additional fixed Forge reproduction probes cover map solvability,
+resume binding, and release qualification. No autonomous deployment.

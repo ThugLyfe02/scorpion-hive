@@ -16,27 +16,37 @@ WORKFLOWS=frozenset({"Genesis CI","Terminal CI","Container qualification"})
 PATHS={"Genesis CI":".github/workflows/ci.yml","Terminal CI":".github/workflows/terminal.yml",
        "Container qualification":".github/workflows/container.yml"}
 
+REPOSITORY="ThugLyfe02/scorpion-hive"
+EVENTS=("push","pull_request")
+
 def qualification(sha,fetch):
-    """Read exact PR head and latest push runs. Missing/pending/failed evidence fails closed."""
-    if not isinstance(sha,str) or not SHA.fullmatch(sha):
-        raise ValueError("Exact lowercase 40-character commit SHA required.")
+    """Pin current PR identity and all six exact-head workflow attempts."""
+    if not isinstance(sha,str) or not SHA.fullmatch(sha):raise ValueError("Exact lowercase 40-character commit SHA required.")
+    def validate_pr(pr):
+        if (pr.get("state")!="open" or pr.get("number")!=1 or pr["head"]["sha"]!=sha
+            or pr["head"]["ref"]!="genesis/control-plane"
+            or pr["head"]["repo"]["full_name"]!=REPOSITORY or pr["base"]["repo"]["full_name"]!=REPOSITORY):
+            raise ValueError("Candidate is not the current same-repository PR #1 head.")
     try:
-        pr=fetch("pulls/1")
-        if pr.get("state")!="open" or pr["head"]["sha"]!=sha or pr["head"]["ref"]!="genesis/control-plane":
-            raise ValueError("Candidate is not the current open PR #1 head.")
-        evidence=fetch("actions/runs?head_sha="+sha+"&event=push&per_page=100")
-        if evidence["total_count"]>100:raise ValueError("Incomplete run history.")
-        latest={}
-        for r in evidence["workflow_runs"]:
-            name=r.get("name")
-            if name not in WORKFLOWS:continue
-            if r.get("head_sha")!=sha or r.get("event")!="push" or r.get("path")!=PATHS[name]:
-                continue
-            if name not in latest or (r["run_number"],r["run_attempt"])>(latest[name]["run_number"],latest[name]["run_attempt"]):
-                latest[name]=r
-        if set(latest)!=WORKFLOWS or any(r.get("status")!="completed" or r.get("conclusion")!="success" for r in latest.values()):
-            raise ValueError("All three exact-head push workflows must succeed.")
-        return {"sha":sha,"pr":1,"runs":{k:{"id":v["id"],"attempt":v["run_attempt"]} for k,v in sorted(latest.items())}}
+        validate_pr(fetch("pulls/1"))
+        runs={}
+        for event in EVENTS:
+            evidence=fetch("actions/runs?head_sha="+sha+"&event="+event+"&per_page=100")
+            if evidence["total_count"]>100 or evidence["total_count"]!=len(evidence["workflow_runs"]):
+                raise ValueError("Incomplete run history.")
+            latest={}
+            for r in evidence["workflow_runs"]:
+                name=r.get("name")
+                if name not in WORKFLOWS or r.get("head_sha")!=sha or r.get("event")!=event or r.get("path")!=PATHS[name]:continue
+                if r.get("head_repository",{}).get("full_name")!=REPOSITORY:continue
+                if event=="pull_request" and not any(p.get("number")==1 and p.get("head",{}).get("sha")==sha for p in r.get("pull_requests",[])):continue
+                if name not in latest or (r["run_number"],r["run_attempt"])>(latest[name]["run_number"],latest[name]["run_attempt"]):latest[name]=r
+            if set(latest)!=WORKFLOWS or any(r.get("status")!="completed" or r.get("conclusion")!="success" for r in latest.values()):
+                raise ValueError("All six exact-head push and PR workflows must succeed.")
+            runs[event]={k:{"id":v["id"],"attempt":v["run_attempt"]} for k,v in sorted(latest.items())}
+        # A head change while fetching evidence must not qualify stale candidate.
+        validate_pr(fetch("pulls/1"))
+        return {"schema":"release-evidence-v2","repository":REPOSITORY,"sha":sha,"pr":1,"runs":runs}
     except ValueError:raise
     except Exception:raise ValueError("GitHub evidence unavailable; no release qualification granted.") from None
 
@@ -107,7 +117,7 @@ class Operations:
 
     def releases(self,actor):
         self.authorize(actor)
-        with self.store.tx() as db:
+        with self.store.read_tx() as db:
             return [{"sha":r["sha"],"digest":r["digest"],"state":"revoked" if r["revoked"] is not None else
                 "approved for manual review" if r["approved"] is not None else "staged"} for r in db.execute(
                 "SELECT * FROM ops_release ORDER BY created DESC,sha LIMIT 5")]

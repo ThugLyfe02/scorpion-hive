@@ -6,7 +6,7 @@ from .community.qualification import canonical_digest
 from .operations import SHA
 
 # Enumerated executable contract probes, no user-selected code or paths.
-PROBES={"future-leakage","duplicate-xp","session-replay","avatar-eligibility","civic-revocation","relay-witness"}
+PROBES={"future-leakage","duplicate-xp","session-replay","avatar-eligibility","civic-revocation","relay-witness","map-solvability","resume-binding","release-evidence"}
 
 def reproduce(kind):
     import tempfile
@@ -23,6 +23,37 @@ def reproduce(kind):
             validate_replay(manifest,rows,canonical_digest({"manifest":manifest,"records":rows}))
             passed=False
         except ValueError as exc:passed=valid["records"]==1 and str(exc)=="Information was not available at the simulated decision."
+    elif kind=="map-solvability":
+        from .community.studio_publication import qualify_map
+        fixture={"version":"foundry-map-v1","walls":[],"cores":[67],"exit":292}
+        _,q=qualify_map(fixture)
+        try:qualify_map({**fixture,"walls":[23,43]});passed=False
+        except ValueError as exc:passed=q["reachable"]==247 and str(exc)=="Every objective must be reachable."
+    elif kind=="resume-binding":
+        from .community.campus import Campus
+        c=Campus(lambda:100);r,p=c.join("fixture",None,"phantom",True,"original")
+        p.x=180;c.park("fixture",p)
+        try:c.resume("fixture",r.code,"wrong",True,"phantom");passed=False
+        except ValueError:passed=True
+        _,q=c.resume("fixture",r.code,"original",True,"phantom")
+        passed=passed and q.x==180 and q.mask==0 and q.seq==-1
+    elif kind=="release-evidence":
+        from .operations import qualification,PATHS,REPOSITORY
+        sha="a"*40;repo={"full_name":REPOSITORY}
+        def fixture(path):
+            if path=="pulls/1":return {"state":"open","number":1,"head":{"sha":sha,"ref":"genesis/control-plane","repo":repo},"base":{"repo":repo}}
+            event="pull_request" if "event=pull_request" in path else "push"
+            runs=[{"name":n,"path":p,"head_sha":sha,"event":event,"head_repository":repo,
+                "pull_requests":[{"number":1,"head":{"sha":sha}}],"status":"completed","conclusion":"success","id":i,"run_number":1,"run_attempt":1}
+                for i,(n,p) in enumerate(PATHS.items())]
+            return {"total_count":3,"workflow_runs":runs}
+        good=qualification(sha,fixture)
+        def missing(path):
+            r=fixture(path)
+            if "event=pull_request" in path:r["workflow_runs"][0]["status"]="in_progress"
+            return r
+        try:qualification(sha,missing);passed=False
+        except ValueError:passed=sum(len(x) for x in good["runs"].values())==6
     elif kind=="relay-witness":
         from .community.campus import Campus
         c=Campus(lambda:100)

@@ -12,9 +12,12 @@ from hive.diagnostics import run_contracts
 
 SHA="a"*40
 def fixture(path):
-    if path=="pulls/1":return {"state":"open","head":{"sha":SHA,"ref":"genesis/control-plane"}}
-    return {"total_count":3,"workflow_runs":[{"name":name,"path":p,"head_sha":SHA,"event":"push",
-        "status":"completed","conclusion":"success","id":i,"run_number":1,"run_attempt":1}
+    repo={"full_name":"ThugLyfe02/scorpion-hive"}
+    if path=="pulls/1":return {"state":"open","number":1,"head":{"sha":SHA,"ref":"genesis/control-plane","repo":repo},"base":{"repo":repo}}
+    event="pull_request" if "event=pull_request" in path else "push"
+    return {"total_count":3,"workflow_runs":[{"name":name,"path":p,"head_sha":SHA,"event":event,
+        "head_repository":repo,"pull_requests":[{"number":1,"head":{"sha":SHA}}] if event=="pull_request" else [],
+        "status":"completed","conclusion":"success","id":i+(3 if event=="pull_request" else 0),"run_number":1,"run_attempt":1}
         for i,(name,p) in enumerate(PATHS.items(),1)]}
 
 class OperationsTest(unittest.TestCase):
@@ -47,6 +50,32 @@ class OperationsTest(unittest.TestCase):
             if "workflow_runs" in data:data["workflow_runs"][0]["run_attempt"]=2
             return data
         with self.assertRaises(ValueError):self.o.approve("2",SHA,digest,changed)
+    def test_all_six_and_pr_identity_required(self):
+        q=qualification(SHA,fixture)
+        self.assertEqual(sum(len(r) for r in q["runs"].values()),6)
+        def no_pr(path):
+            d=fixture(path)
+            if "event=pull_request" in path:d["workflow_runs"][0]["pull_requests"]=[{"number":99,"head":{"sha":SHA}}]
+            return d
+        with self.assertRaises(ValueError):qualification(SHA,no_pr)
+        def fork(path):
+            d=fixture(path)
+            if path=="pulls/1":d["head"]["repo"]={"full_name":"other/scorpion-hive"}
+            return d
+        with self.assertRaises(ValueError):qualification(SHA,fork)
+        def pending(path):
+            d=fixture(path)
+            if "event=pull_request" in path:d["workflow_runs"][0]["status"]="in_progress"
+            return d
+        with self.assertRaises(ValueError):qualification(SHA,pending)
+        seen=[0]
+        def race(path):
+            d=fixture(path)
+            if path=="pulls/1":
+                seen[0]+=1
+                if seen[0]>1:d["head"]["sha"]="b"*40
+            return d
+        with self.assertRaises(ValueError):qualification(SHA,race)
     def test_diagnostic_persistence_and_existing_profile(self):
         self.s.enroll("member","initiate")
         self.s.submit("member","risk-001-v1",1)
