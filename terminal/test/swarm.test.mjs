@@ -19,3 +19,14 @@ test("complete all six waves with real held inputs and earned upgrades",()=>{
  }
  assert.equal(g.status,"won","wave "+g.wave+" hp "+g.hp);assert.equal(g.wave,MAX_WAVES);assert.equal(g.upgrades.length,5);assert.equal(g.kills,66);
 });
+
+test("adaptive director changes only at completed wave boundaries and caps tier",()=>{
+ const g=createSwarm("adaptive");g.hp=3;g.spawned=6;
+ swarmStep(g);assert.equal(g.status,"upgrade");assert.equal(g.tier,0);
+ assert.equal(g.history[0].damage,2);upgrade(g,"armor");
+ assert.equal(g.wave,2);assert.equal(g.tier,0);
+ g.spawned=6;swarmStep(g);assert.equal(g.tier,1);
+ upgrade(g,"rapid");g.spawned=10;swarmStep(g);assert.equal(g.tier,2);
+ upgrade(g,"rapid");g.spawned=14;swarmStep(g);assert.equal(g.tier,2);
+ assert.throws(()=>createSwarm("invalid"));
+});

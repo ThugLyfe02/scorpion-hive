@@ -71,6 +71,7 @@ def app_for(store,static_root,check_member):
             except ValueError:return await error("Session expired or revoked.",401)
             binding=hashlib.sha256(auth[7:].encode()).hexdigest() if action.startswith("live-") else None
             if action.startswith("live-") and not live.admit(actor):
+                observe_live()
                 return await error("Shared world rate limit; retry shortly.",429)
             if not await check_member(actor):
                 live.leave(actor)
@@ -231,7 +232,7 @@ def app_for(store,static_root,check_member):
                     if body.get("confirm") is not True:raise ValueError("Explicit confirmation required.")
                     result=await asyncio.to_thread(store.arcade_abandon,actor,body.get("run"),body.get("revision"))
                 elif action=="live-create":
-                    result=live.create(actor,binding,body.get("consent"))
+                    result=live.create(actor,binding,body.get("consent"),body.get("mode","twin"))
                 elif action=="live-join":
                     result=live.join(actor,binding,body.get("code"),body.get("consent"))
                 elif action=="live-snapshot":

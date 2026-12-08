@@ -36,3 +36,5 @@
 .infinite-controls{margin:12px 0;padding:10px;border:1px solid #5e695c;border-radius:8px;background:#141c22}.infinite-controls summary{cursor:pointer;color:#e3c577;font-size:12px;font-weight:700}.infinite-controls label{display:block;margin-top:10px}.infinite-controls input{max-width:100%}
 
 .hq-forge{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:center;gap:5px 9px;margin:10px 0;padding:10px;border:1px solid #59616b;border-radius:8px;background:#111b25}.hq-forge label{font-size:12px}.hq-forge select{margin:0;min-width:0}@media(max-width:380px){.hq-forge{grid-template-columns:1fr}}
+
+.live-tile.raid-pad{background:#33234a;color:#e6c4ff;border-color:#bc9af0}

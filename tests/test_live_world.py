@@ -37,3 +37,21 @@ class LiveWorldTest(unittest.TestCase):
         self.w.leave("a","incorrect");self.assertEqual(self.w.status()["rooms"],1)
         self.w.leave("a","session-a")
         with self.assertRaises(ValueError):self.w.snapshot("b","session-b",self.code)
+
+    def test_raid_requires_role_pads_and_both_pulses(self):
+        self.w.leave("a")
+        self.r=self.w.create("a","session-a",True,"raid");self.code=self.r["code"]
+        self.w.join("b","session-b",self.code,True)
+        self.move("a","NE");self.move("b","SE")
+        self.move("a","SSEEEEEEENN");r=self.move("b","NNEEEEEEESS")
+        self.assertTrue(r["raid"]["ready"]);self.assertEqual(r["raid"]["phase"],0)
+        r=self.move("a","P");self.assertEqual(r["raid"]["locked"],[0])
+        self.move("a","E");r=self.move("b","P")
+        self.assertEqual(r["raid"]["phase"],0);self.assertEqual(r["raid"]["locked"],[1])
+        r=self.move("a","WP");self.assertEqual(r["raid"]["phase"],1)
+        self.move("a","EP");r=self.move("b","EP");self.assertEqual(r["raid"]["phase"],2)
+        self.move("a","SP");r=self.move("b","NP");self.assertEqual(r["raid"]["phase"],3)
+        self.move("a","SE");r=self.move("b","NE")
+        self.assertTrue(r["complete"]);self.assertEqual(self.w.status()["completed"],1)
+    def test_invalid_mode_refused(self):
+        with self.assertRaises(ValueError):self.w.create("c","session-c",True,"arbitrary")

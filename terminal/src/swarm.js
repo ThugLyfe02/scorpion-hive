@@ -6,10 +6,12 @@ export function initSwarm(){
  function input(){return {...Object.fromEntries([...held].map(k=>keys[k]).concat([...touch.values()]).map(k=>[k,true])),...auto&&{attack:true}}}
  function sync(){
   canvas.dataset.x=g.x.toFixed(2);canvas.dataset.y=g.y.toFixed(2);canvas.dataset.ticks=String(g.ticks);
-  const key=[g.wave,g.hp,g.maxHp,g.kills,Boolean(g.charge),running,g.status].join(":");if(previous===key)return;previous=key;
+  const key=[g.wave,g.hp,g.maxHp,g.kills,Boolean(g.charge),running,g.status,g.tier,g.mode].join(":");if(previous===key)return;previous=key;
   el("swarm-wave").textContent=g.wave+"/"+MAX_WAVES;el("swarm-hp").textContent=g.hp+"/"+g.maxHp;el("swarm-kills").textContent=String(g.kills);el("swarm-pulse").textContent=g.charge?"COOLING":"READY";
   el("swarm-pause").textContent=running?"Pause swarm":"Start / resume swarm";el("swarm-pause").disabled=g.status!=="playing";
   el("swarm-upgrades").hidden=g.status!=="upgrade";
+  el("swarm-director-state").textContent=g.mode==="standard"?"STANDARD":(["RELIEF","BALANCED","INTENSE"][g.tier]);
+  const h=g.history.at(-1);el("swarm-director-report").textContent=h?"Wave "+h.wave+" · damage "+h.damage+" · tier "+h.from+" → "+h.to+". Changes apply between waves.":"No adaptive decisions recorded.";
   el("swarm-status").textContent=g.status==="won"?"ALL WAVES DEFEATED":g.status==="lost"?"SIGNAL LOST — restart to retry":g.status==="upgrade"?"WAVE CLEARED — choose one upgrade":running?"Move, evade and pulse.":"Paused — start when ready.";
  }
  function ring(x,y,r,color,width=1){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke()}
@@ -36,7 +38,8 @@ export function initSwarm(){
  function stop(){running=false;cancelAnimationFrame(frame);held.clear();touch.clear();for(const b of panel.querySelectorAll("[data-swarm]"))b.setAttribute("aria-pressed","false");last=acc=0;sync();draw()}
  function loop(t){if(!running||panel.hidden||document.hidden){stop();return}if(last)acc+=Math.min(.1,(t-last)/1000);last=t;while(acc>=STEP&&g.status==="playing"){swarmStep(g,input());acc-=STEP}if(g.status!=="playing"){stop();return}sync();draw();frame=requestAnimationFrame(loop)}
  function start(){if(running||panel.hidden||g.status!=="playing")return;running=true;last=acc=0;canvas.focus({preventScroll:true});sync();draw();frame=requestAnimationFrame(loop)}
- el("swarm-pause").addEventListener("click",()=>running?stop():start());el("swarm-restart").addEventListener("click",()=>{stop();g=createSwarm();previous="";start()});
+ el("swarm-pause").addEventListener("click",()=>running?stop():start());el("swarm-restart").addEventListener("click",()=>{stop();g=createSwarm(el("swarm-director").value);previous="";start()});
+ el("swarm-director").addEventListener("change",()=>{stop();el("swarm-status").textContent="Restart arena to apply the selected director mode."});
  el("swarm-auto").addEventListener("change",()=>auto=el("swarm-auto").checked);
  for(const b of panel.querySelectorAll("[data-upgrade]"))b.addEventListener("click",()=>{if(g.status==="upgrade"){upgrade(g,b.dataset.upgrade);start()}});
  canvas.addEventListener("keydown",e=>{if(e.code==="Escape"){e.preventDefault();stop()}else if(keys[e.code]){e.preventDefault();if(running)held.add(e.code)}});

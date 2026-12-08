@@ -20,6 +20,8 @@ EXIT=(11,4)
 TTL=30
 MAX_ROOMS=8
 MOVES={"N":(0,-1),"S":(0,1),"E":(1,0),"W":(-1,0),"H":(0,0)}
+RAID_PADS=(((9,2),(9,6)),((10,2),(10,6)),((10,3),(10,5)))
+MODES=frozenset(("twin","raid"))
 CODE=re.compile(r"[0-9a-f]{16}")
 
 @dataclass
@@ -38,6 +40,9 @@ class Room:
     gate:bool=False
     collected:set=field(default_factory=set)
     complete:bool=False
+    mode:str="twin"
+    phase:int=0
+    locked:set=field(default_factory=set)
 
 class LiveWorld:
     def __init__(self,clock=time.monotonic):
@@ -73,17 +78,18 @@ class LiveWorld:
         if not p or p.binding!=binding:raise ValueError("Join the room from this session first.")
         return r,p
     def _view(self,r,p):
-        return {"code":r.code,"width":WIDTH,"height":HEIGHT,"walls":sorted(WALLS),"gate":GATE,
+        return {"code":r.code,"mode":r.mode,"raid":({"phase":r.phase,"total":len(RAID_PADS),"pads":RAID_PADS[r.phase] if r.phase<len(RAID_PADS) else [],"locked":sorted(r.locked),"ready":len(r.collected)==len(CORES)} if r.mode=="raid" else None),"width":WIDTH,"height":HEIGHT,"walls":sorted(WALLS),"gate":GATE,
             "gate_open":r.gate,"plates":PLATES,"cores":CORES,"collected":sorted(r.collected),"exit":EXIT,
             "players":[{"slot":v.slot,"x":v.pos[0],"y":v.pos[1]} for v in sorted(r.players.values(),key=lambda v:v.slot)],
             "you":p.slot,"revision":p.revision,"complete":r.complete,"ttl_seconds":TTL,
             "qualification":"Shared educational puzzle; transient pseudonymous presence, no verified personal score."}
-    def create(self,actor,binding,consent):
+    def create(self,actor,binding,consent,mode="twin"):
         if consent is not True:raise ValueError("Explicit presence consent required.")
+        if not isinstance(mode,str) or mode not in MODES:raise ValueError("Unknown room mode.")
         self.prune()
         if any(actor in r.players for r in self.rooms.values()):raise ValueError("Leave your current room first.")
         if len(self.rooms)>=MAX_ROOMS:raise ValueError("Shared world capacity reached.")
-        code=secrets.token_hex(8);p=Player(0,SPAWNS[0],self.clock(),binding);r=Room(code,{actor:p})
+        code=secrets.token_hex(8);p=Player(0,SPAWNS[0],self.clock(),binding);r=Room(code,{actor:p},mode=mode)
         self.rooms[code]=r;self.metrics["created"]+=1
         return self._view(r,p)
     def join(self,actor,binding,code,consent):
@@ -106,18 +112,30 @@ class LiveWorld:
         r,p=self._find(actor,binding,code);now=self.clock()
         if type(revision) is not int or revision!=p.revision:
             self.metrics["stale_steps"]+=1;raise ValueError("Stale movement revision.")
-        if not isinstance(move,str) or move not in MOVES or now-p.last_move<.75 or r.complete or len(r.players)!=2:
+        if not isinstance(move,str) or (move not in MOVES and move!="P") or now-p.last_move<.75 or r.complete or len(r.players)!=2:
             raise ValueError("Movement unavailable.")
-        dx,dy=MOVES[move];n=(p.pos[0]+dx,p.pos[1]+dy)
-        if not 0<=n[0]<WIDTH or not 0<=n[1]<HEIGHT or n in WALLS or (n==GATE and not r.gate):
-            raise ValueError("Path blocked.")
+        if move=="P":
+            if r.mode!="raid" or len(r.collected)!=len(CORES) or r.phase>=len(RAID_PADS):
+                raise ValueError("Shield synchronization unavailable.")
+            if p.pos!=RAID_PADS[r.phase][p.slot] or p.slot in r.locked:
+                raise ValueError("Reach your assigned relay pad before locking a pulse.")
+            r.locked.add(p.slot);n=p.pos
+            if len(r.locked)==2:
+                # Each lock is bound to the current phase and physical position.
+                # Moving off a pad revokes the lock before another can complete it.
+                r.phase+=1;r.locked.clear()
+        else:
+            dx,dy=MOVES[move];n=(p.pos[0]+dx,p.pos[1]+dy)
+            if not 0<=n[0]<WIDTH or not 0<=n[1]<HEIGHT or n in WALLS or (n==GATE and not r.gate):
+                raise ValueError("Path blocked.")
+            if n!=p.pos:r.locked.discard(p.slot)
         p.pos=n;p.revision+=1;p.seen=now;p.last_move=now;self.metrics["accepted_steps"]+=1
         positions={v.pos for v in r.players.values()}
         if all(q in positions for q in PLATES):r.gate=True
         if r.gate:
             for i,c in enumerate(CORES):
                 if n==c:r.collected.add(i)
-        if len(r.collected)==len(CORES) and all(v.pos==EXIT for v in r.players.values()):
+        if len(r.collected)==len(CORES) and (r.mode=="twin" or r.phase==len(RAID_PADS)) and all(v.pos==EXIT for v in r.players.values()):
             r.complete=True;self.metrics["completed"]+=1
         return self._view(r,p)
     def status(self):
