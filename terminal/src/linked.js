@@ -8,7 +8,7 @@ import {odysseyExperiences} from "./odyssey.js";
 import {worldExperiences} from "./world.js";
 import {cinemaExperience} from "./cinema.js";
 // All identity, answers and scores in linked mode are server-owned.
-export function initLinked(launchWorld,applyAvatar){
+export function initLinked(launchWorld,applyAvatar,launchMap,studioDraft){
  const el=id=>document.getElementById(id);
  const content=el("member-content"),state=el("linked-state");
  let session=null, busy=false, liveRoom=null, lastRoom=null;
@@ -394,7 +394,7 @@ export function initLinked(launchWorld,applyAvatar){
  }
  const arcade=arcadeExperience({api,content,heading,make,action,run,stopLive});
  const shared=liveWorld({api,content,heading,make,action,run,visible:()=>Boolean(session)&&!document.hidden&&!el("panel-linked").hidden});
- const foundry=foundryExperience({api,content,heading,make,action,run,launch:launchWorld});
+ const foundry=foundryExperience({api,content,heading,make,action,run,launch:launchWorld,launchMap,studioDraft});
  const avatar=avatarExperience({api,content,heading,make,action,run,apply:applyAvatar});
  const campus=campusExperience({token:()=>session,content,heading,make,action,visible:()=>Boolean(session)&&!document.hidden&&!el("panel-linked").hidden});
  const metropolis=metropolisExperience({api,content,heading,make,action,navigate:async name=>{stopLive();await handlers[name]()}});

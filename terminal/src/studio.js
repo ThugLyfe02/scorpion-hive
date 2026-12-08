@@ -27,5 +27,5 @@ export function initStudio(launch){
   catch(e){status.textContent="Import refused: "+e.message}
  });
  play.addEventListener("click",()=>{if(qualified)launch(structuredClone(map))});
- render();return {enter:render,leave(){}};
+ render();return {enter:render,leave(){},draft(){const q=qualifyMap(map);return {version:q.version,walls:q.walls,cores:q.cores,exit:q.exit}}};
 }

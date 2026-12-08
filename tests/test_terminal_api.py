@@ -263,3 +263,13 @@ class TerminalTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.request("metropolis-support",{"district":"convergence","actor":"b"},a)).status,200)
         r=self.s.metropolis("b")
         self.assertFalse(next(x for x in r["districts"] if x["id"]=="convergence")["contributed"])
+
+    async def test_studio_member_cannot_review_or_access_pending_other_map(self):
+        a=await self.pair("a");b=await self.pair("b")
+        m={"version":"foundry-map-v1","walls":[],"cores":[67],"exit":292}
+        r=await self.request("studio-submit",{"title":"Private map","map":m,"consent":True,"actor":"b"},a)
+        self.assertEqual(r.status,200);v=await r.json()
+        self.assertEqual((await self.request("studio-play",{"id":v["id"]},b)).status,400)
+        self.assertEqual((await self.request("studio-review",{"id":v["id"]},a)).status,404)
+        for op in ("1","2"):self.s.studio_review(op,v["id"],v["digest"],"approve",{"1","2"})
+        self.assertEqual((await (await self.request("studio-play",{"id":v["id"]},b)).json())["map"],m)
