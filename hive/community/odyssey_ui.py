@@ -76,6 +76,7 @@ def register_odyssey(tree,parent,guild,store):
         for x in r["puzzles"]:
             e.add_field(name=x["id"].upper(),value="Evaluated" if x["complete"] else "In progress" if x["started"] else "Unopened")
             buttons.append(("Open "+x["id"],lambda j,k=x["id"]:puzzle.callback(j,k)))
+        buttons.append(("Recovery Lab",recovery.callback))
         buttons.append(("ODYSSEY",hub.callback))
         await send(i,embed=e,view=view(i,buttons))
     async def show_puzzle(i,r):
@@ -162,4 +163,33 @@ def register_odyssey(tree,parent,guild,store):
             return
         r=await call(i,store.relay_close,code)
         if r:await send(i,"Relay closed.")
+    @group.command(name="recovery",description="Revisit missed concepts using a distinct generated variant")
+    async def recovery(i:discord.Interaction):
+        r=await call(i,store.odyssey_recovery)
+        if r is None:return
+        e=embed("ANTIBODY // RECOVERY LAB",f"{r['recovered']}/{len(r['cases'])} missed concepts recovered on a second variant. Original decisions remain unchanged.")
+        buttons=[]
+        for x in r["cases"]:
+            e.add_field(name=x["title"],value="Recovered" if x["recovered"] else "Evaluated; further study recommended" if x["complete"] else "Ready for a new variant",inline=False)
+            buttons.append(("Review "+x["kind"],lambda j,k=x["kind"]:recovery_open.callback(j,k)))
+        buttons.append(("Reasoning Lab",lab.callback))
+        e.set_footer(text=r["qualification"])
+        await send(i,embed=e,view=view(i,buttons))
+    async def show_recovery(i,r):
+        e=embed("ANTIBODY // "+r["title"],r["prompt"]);buttons=[]
+        if r["complete"]:e.add_field(name="REVIEW",value=("Supported" if r["correct"] else "Learning opportunity")+f"\nSolution: {r['solution']}\n"+r["explanation"],inline=False)
+        else:
+            async def form(j):
+                await j.response.send_modal(numeric_modal(j,r["format"],lambda k,v:recovery_answer.callback(k,r["kind"],v)))
+            buttons.append(("Enter recovery answer",form))
+        buttons.append(("Recovery Lab",recovery.callback))
+        await send(i,embed=e,view=view(i,buttons))
+    @group.command(name="recovery-open",description="Open the locked second variant of a missed concept")
+    async def recovery_open(i:discord.Interaction,kind:str):
+        r=await call(i,store.recovery_open,kind)
+        if r is not None:await show_recovery(i,r)
+    @group.command(name="recovery-answer",description="Record the one allowed answer to the recovery variant")
+    async def recovery_answer(i:discord.Interaction,kind:str,value:str):
+        r=await call(i,store.recovery_answer,kind,value)
+        if r is not None:await show_recovery(i,r)
     return group

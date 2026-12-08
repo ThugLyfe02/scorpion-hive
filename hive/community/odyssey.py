@@ -85,6 +85,10 @@ class Odyssey:
               campaign TEXT NOT NULL, kind TEXT NOT NULL, seed TEXT NOT NULL,
               payload TEXT NOT NULL, digest TEXT NOT NULL,
               answer TEXT, completed REAL, PRIMARY KEY(actor,campaign,kind));
+            CREATE TABLE IF NOT EXISTS odyssey_recovery(
+              actor TEXT REFERENCES profiles(actor) ON DELETE CASCADE,
+              campaign TEXT NOT NULL,kind TEXT NOT NULL,payload TEXT NOT NULL,digest TEXT NOT NULL,
+              answer TEXT,completed REAL,PRIMARY KEY(actor,campaign,kind));
             CREATE TABLE IF NOT EXISTS odyssey_seals(
               actor TEXT REFERENCES profiles(actor) ON DELETE CASCADE,
               campaign TEXT NOT NULL, earned REAL NOT NULL, PRIMARY KEY(actor,campaign));
@@ -144,6 +148,56 @@ class Odyssey:
             if n==len(LABS):db.execute("INSERT OR IGNORE INTO odyssey_seals VALUES(?,?,?)",(actor,CAMPAIGN,self.clock()))
             row=db.execute("SELECT * FROM odyssey_puzzles WHERE actor=? AND campaign=? AND kind=?",(actor,CAMPAIGN,kind)).fetchone()
             return self._puzzle_view(row)
+    def _recovery_hub(self,db,actor):
+        self._profile(db,actor)
+        rows=db.execute("SELECT * FROM odyssey_puzzles WHERE actor=? AND campaign=? AND completed IS NOT NULL",(actor,CAMPAIGN)).fetchall()
+        recovery={r["kind"]:r for r in db.execute("SELECT * FROM odyssey_recovery WHERE actor=? AND campaign=?",(actor,CAMPAIGN))}
+        cases=[]
+        for row in rows:
+            initial=self._puzzle_view(row)
+            if initial["correct"]:continue
+            old=recovery.get(row["kind"])
+            second=self._puzzle_view(old) if old else None
+            cases.append({"kind":row["kind"],"title":initial["title"],"initial_correct":False,
+                "started":second is not None,"complete":bool(second and second["complete"]),
+                "recovered":bool(second and second["complete"] and second["correct"])})
+        cases.sort(key=lambda x:LABS.index(x["kind"]))
+        return {"cases":cases,"recovered":sum(x["recovered"] for x in cases),
+            "evaluated":sum(x["complete"] for x in cases),"qualification":"Second authored variant after feedback; not independent aptitude or trading evidence."}
+    def odyssey_recovery(self,actor):
+        with self.read_tx() as db:return self._recovery_hub(db,actor)
+    def recovery_open(self,actor,kind):
+        if not isinstance(kind,str) or kind not in LABS:raise ValueError("Unknown puzzle.")
+        with self.tx() as db:
+            self._profile(db,actor)
+            first=db.execute("SELECT * FROM odyssey_puzzles WHERE actor=? AND campaign=? AND kind=?",(actor,CAMPAIGN,kind)).fetchone()
+            if not first or first["completed"] is None or self._puzzle_view(first)["correct"]:
+                raise ValueError("A missed first attempt is required.")
+            row=db.execute("SELECT * FROM odyssey_recovery WHERE actor=? AND campaign=? AND kind=?",(actor,CAMPAIGN,kind)).fetchone()
+            if row is None:
+                initial=json.loads(first["payload"])
+                # Find a genuinely different authored prompt. Finite loop; the
+                # consensus family has variable counts even though its answer is fixed.
+                for attempt in range(32):
+                    p=variant(secrets.token_hex(16),kind)
+                    if p["prompt"]!=initial["prompt"]:break
+                else:raise ValueError("No distinct variant available; try later.")
+                payload=json.dumps(p,sort_keys=True,separators=(",",":"))
+                db.execute("INSERT INTO odyssey_recovery(actor,campaign,kind,payload,digest) VALUES(?,?,?,?,?)",
+                    (actor,CAMPAIGN,kind,payload,hashlib.sha256(payload.encode()).hexdigest()))
+                row=db.execute("SELECT * FROM odyssey_recovery WHERE actor=? AND campaign=? AND kind=?",(actor,CAMPAIGN,kind)).fetchone()
+            return self._puzzle_view(row)
+    def recovery_answer(self,actor,kind,answer):
+        if not isinstance(kind,str) or kind not in LABS:raise ValueError("Unknown puzzle.")
+        with self.tx() as db:
+            self._profile(db,actor)
+            row=db.execute("SELECT * FROM odyssey_recovery WHERE actor=? AND campaign=? AND kind=?",(actor,CAMPAIGN,kind)).fetchone()
+            if not row:raise ValueError("Open the recovery variant first.")
+            p=self._puzzle_view(row)
+            if not p["complete"]:
+                db.execute("UPDATE odyssey_recovery SET answer=?,completed=? WHERE actor=? AND campaign=? AND kind=?",
+                    (normalize_answer(answer,p["format"]),self.clock(),actor,CAMPAIGN,kind))
+            return self._puzzle_view(db.execute("SELECT * FROM odyssey_recovery WHERE actor=? AND campaign=? AND kind=?",(actor,CAMPAIGN,kind)).fetchone())
     def _passport(self,db,actor):
         p=super()._passport(db,actor)
         p["odyssey_seal"]=bool(db.execute("SELECT 1 FROM odyssey_seals WHERE actor=? AND campaign=?",(actor,CAMPAIGN)).fetchone())

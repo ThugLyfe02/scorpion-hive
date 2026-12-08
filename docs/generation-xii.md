@@ -29,3 +29,5 @@ member recovers six actual prior browser completions and submits six locks,
 then both complete three relay rounds. These are synthetic test profiles,
 not live Discord activity. All gameplay uses no external provider or paid
 hosting. No change to live Mac, token, or Activity configuration.
+
+ANTIBODY Recovery Lab presents a single new variant of any missed numeric concept. The original answer and result stay immutable. Second attempts persist independently, are never used to overwrite initial performance or mint XP, and provide descriptive learning evidence only. Erasure removes both records. This is a feedback-and-transfer exercise, not a validated mastery score.

@@ -57,3 +57,27 @@ class OdysseyTest(unittest.TestCase):
             self.assertTrue(Research(path).odyssey("a")["seal"])
             s.erase("a")
             with s.read_tx() as db:self.assertEqual(db.execute("SELECT COUNT(*) FROM odyssey_puzzles").fetchone()[0],0)
+
+    def test_recovery_is_distinct_and_preserves_first_answer(self):
+        with tempfile.TemporaryDirectory() as d:
+            s=Research(Path(d)/"db")
+            for a in ("a","b"):s.enroll(a,"initiate")
+            qualify(s,"a","b")
+            for key,*_ in CHAPTERS:s.odyssey_claim("a",key)
+            first=s.odyssey_open("a","bayes")
+            failed=s.odyssey_answer("a","bayes","0/1")
+            self.assertFalse(failed["correct"])
+            second=s.recovery_open("a","bayes")
+            self.assertNotEqual(first["prompt"],second["prompt"])
+            self.assertEqual(second,s.recovery_open("a","bayes"))
+            with s.read_tx() as db:
+                correct=json.loads(db.execute("SELECT payload FROM odyssey_recovery WHERE actor='a' AND kind='bayes'").fetchone()[0])["answer"]
+            r=s.recovery_answer("a","bayes",correct)
+            self.assertTrue(r["correct"])
+            self.assertEqual(r,s.recovery_answer("a","bayes","0/1"))
+            self.assertEqual(s.odyssey_open("a","bayes"),failed)
+            self.assertEqual(s.odyssey_recovery("a")["recovered"],1)
+            self.assertEqual(s.odyssey_recovery("b")["cases"],[])
+            with self.assertRaises(ValueError):s.recovery_open("b","bayes")
+            s.erase("a")
+            with s.read_tx() as db:self.assertEqual(db.execute("SELECT COUNT(*) FROM odyssey_recovery").fetchone()[0],0)

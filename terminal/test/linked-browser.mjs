@@ -211,6 +211,16 @@ try{
   await p1.getByText((n+1)+"/6 locks evaluated",{exact:true}).waitFor();
  }
  await p1.getByText("Archive Voyager",{exact:true}).waitFor();
+ await p1.getByRole("button",{name:"Recovery Lab",exact:true}).click();
+ await p1.getByRole("heading",{name:"ANTIBODY // RECOVERY LAB",exact:true}).waitFor();
+ // Dependency always has at least 1+2+2 descendants, so answer 3 missed it.
+ await p1.getByRole("button",{name:"Review dependency",exact:true}).click();
+ await p1.getByLabel("Numeric answer",{exact:true}).fill("3");
+ await p1.getByRole("button",{name:"Lock numeric answer",exact:true}).click();
+ await p1.getByText("Learning opportunity",{exact:true}).waitFor();
+ await p1.getByRole("button",{name:"Recovery Lab",exact:true}).click();
+ await p1.getByRole("button",{name:"Reasoning Lab",exact:true}).click();
+ await p1.getByText("Archive Voyager",{exact:true}).waitFor();
  await p1.screenshot({path:"browser-evidence/odyssey-lab.png",fullPage:true});
  await p1.getByRole("button",{name:"Enter Signal Relay",exact:true}).click();
  await p1.getByRole("button",{name:"Create signal relay",exact:true}).click();

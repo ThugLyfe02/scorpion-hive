@@ -40,7 +40,7 @@ export function odysseyExperiences({api,content,heading,make,action,run,stopLive
    node.append(action("Open lock "+x.id,async()=>showPuzzle(await api("odyssey-open",{kind:x.id}))));content.append(node);
   }
   if(r.seal)content.append(make("span","Archive Voyager","expedition-seal"),action("Enter Signal Relay",relay));
-  content.append(action("ODYSSEY hub",campaign));
+  content.append(action("Recovery Lab",recovery),action("ODYSSEY hub",campaign));
  }
  async function showPuzzle(r){
   heading(r.title);content.append(make("p",r.prompt,"brief"));
@@ -51,6 +51,23 @@ export function odysseyExperiences({api,content,heading,make,action,run,stopLive
     numericForm(r.format,async answer=>showPuzzle(await api("odyssey-answer",{kind:r.kind,answer}))));
   }
   content.append(action("Reasoning Lab",lab),action("ODYSSEY hub",campaign));
+ }
+ async function recovery(){
+  const r=await api("recovery-hub");heading("ANTIBODY // RECOVERY LAB");
+  content.append(make("p",r.recovered+"/"+r.cases.length+" missed concepts recovered","verdict"),
+   make("p","Revisit a missed concept with a different problem. Your original answer stays intact."));
+  for(const x of r.cases){
+   const node=card(x.title,x.recovered?"Recovered":x.complete?"Evaluated; further study recommended":"Ready for a new variant");
+   node.append(action("Review "+x.kind,async()=>showRecovery(await api("recovery-open",{kind:x.kind}))));content.append(node);
+  }
+  if(!r.cases.length)content.append(make("p","No missed completed locks to revisit."));
+  content.append(make("p",r.qualification,"fine"),action("Reasoning Lab",lab));
+ }
+ async function showRecovery(r){
+  heading("ANTIBODY // "+r.title);content.append(make("p",r.prompt,"brief"));
+  if(r.complete)content.append(make("p",r.correct?"Supported recovery":"Learning opportunity","verdict"),make("p","Solution: "+r.solution),make("p",r.explanation));
+  else content.append(numericForm(r.format,async answer=>showRecovery(await api("recovery-answer",{kind:r.kind,answer}))));
+  content.append(action("Recovery Lab",recovery));
  }
  async function relay(){
   stopLive();const r=await api("relay-hub");heading("SIGNAL RELAY");
