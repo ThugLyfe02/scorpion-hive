@@ -11,7 +11,7 @@ import subprocess
 import sys
 import tempfile
 
-SUITES=frozenset(("arena","stress"))
+SUITES=frozenset(("arena","stress","revision"))
 MAX_OUTPUT=65536
 
 def run_isolated(suite="arena",deadline=12):
@@ -52,9 +52,12 @@ def main():
     if sys.argv[1]=="arena":
         from .arena import tournament
         report=tournament()
-    else:
+    elif sys.argv[1]=="stress":
         from .stress import stress_report
         report=stress_report()
+    else:
+        from .revision import revision_report
+        report=revision_report()
     print(json.dumps(report,separators=(",",":"),allow_nan=False))
 
 if __name__=="__main__":main()

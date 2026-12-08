@@ -21,3 +21,6 @@ markets. No member profiles or private feedback are copied. This is the
 first version of failure-linked improvement plans, not an autonomous agent
 training system. A separate trusted evaluation corpus and independently
 reviewed new candidate families are required to establish generalization.
+
+## Failure-informed revision
+After independent review of a failed original candidate, /hive-lab revise creates one bounded descendant from 27 fixed overlays. Select using the original perturbations (now development evidence), then assess a separate 16-case authored holdout and all 288 original grid cases for regressions. Record the parent digest and dependency edge, no rewriting the parent. Review the new candidate independently. Eligibility is not deployment authority; invalidating the parent or its assumptions invalidates the descendant. The holdout is disjoint in input values, but authored in the same repository with known assumptions; it is not a blinded external benchmark or live model training.

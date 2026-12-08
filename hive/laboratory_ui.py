@@ -35,6 +35,14 @@ def register_lab(tree,guild,operators,lab,pool):
             except ValueError as e:return await send(i,str(e))
             await send(i,json.dumps(r))
     candidate_gate=asyncio.Lock()
+    @group.command(name="revise",description="Generate a bounded failure-informed revision from reviewed parent")
+    async def revise(i:discord.Interaction,node:str,parent:str):
+        if not await begin(i):return
+        if candidate_gate.locked():return await send(i,"Laboratory replay busy.")
+        async with candidate_gate:
+            try:r=await asyncio.get_running_loop().run_in_executor(pool,lab.revise,str(i.user.id),node,parent)
+            except ValueError as e:return await send(i,str(e))
+            await send(i,json.dumps(r))
     @group.command(name="review",description="Independent founder reviews evidence with explicit dissent")
     async def review(i:discord.Interaction,node:str,digest:str,verdict:str,dissent:str):
         await call(i,lab.review,node,digest,verdict,dissent)

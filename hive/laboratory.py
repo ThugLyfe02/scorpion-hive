@@ -116,6 +116,36 @@ class Laboratory:
                      PIP.get(f["case"],"Investigate and add a versioned regression contract.")))
         return {"digest":digest,"critical":stress["candidate"]["critical"],
             "failures":len(stress["candidate"]["failures"]),"eligible":stress["eligible_for_review"],"promotion":False}
+    def revise(self,actor,node,parent):
+        actor=self.auth(actor)
+        with self.s.read_tx() as db:
+            row=db.execute("SELECT c.*,n.invalidated FROM lab_candidates c JOIN lab_nodes n ON n.id=c.id WHERE c.id=?",(parent,)).fetchone()
+            if not row or row["invalidated"] is not None or row["reviewed"] is None:
+                raise ValueError("Reviewed active parent required.")
+            old=json.loads(row["report"]);parent_digest=row["digest"]
+            if canonical_digest(old)!=parent_digest or "revision" in old or old["stress"]["eligible_for_review"]:
+                raise ValueError("Only a reviewed original candidate with unresolved stress failures can be revised.")
+        fresh=run_isolated("revision")
+        if fresh["source_policy"]!=old["policy"] or fresh["development_digest"]!=old["stress"]["fixture_digest"]:
+            raise ValueError("Revision evidence does not match parent failures.")
+        result={"source_job":"revision:"+parent,"source_digest":parent_digest,
+            "policy":{"base":fresh["source_policy"],"overlay":fresh["overlay"]},
+            "arena":old["arena"],"stress":fresh,"revision":True,"promotion":False}
+        digest=canonical_digest(result)
+        with self.s.tx() as db:
+            row=db.execute("SELECT c.digest,c.reviewed,n.invalidated FROM lab_candidates c JOIN lab_nodes n ON n.id=c.id WHERE c.id=?",(parent,)).fetchone()
+            if not row or row["invalidated"] is not None or row["reviewed"] is None or row["digest"]!=parent_digest:
+                raise ValueError("Parent evidence changed or invalidated.")
+            if db.execute("SELECT 1 FROM lab_candidates WHERE source_job=?",(result["source_job"],)).fetchone():
+                raise ValueError("This fixed revision has already been registered.")
+            self._insert(db,actor,node,"candidate",{"evidence_digest":digest,"source_digest":parent_digest},[parent])
+            db.execute("INSERT INTO lab_candidates(id,source_job,report,digest,author) VALUES(?,?,?,?,?)",
+                (node,result["source_job"],json.dumps(result,sort_keys=True),digest,actor))
+            for f in fresh["candidate"]["failures"]:
+                db.execute("INSERT INTO lab_failures VALUES(?,?,?,?,?,?)",
+                    (node,f["case"],f["severity"],f["expected"],f["observed"],PIP.get(f["case"],"Investigate and add a versioned regression contract.")))
+        return {"digest":digest,"parent":parent,"eligible":fresh["eligible_for_review"],
+            "holdout":fresh["candidate"]["correct"],"original_regressions":fresh["original_grid_regressions"],"promotion":False}
     def review(self,actor,node,digest,verdict,dissent):
         actor=self.auth(actor)
         dissent=self.text(dissent,500)
@@ -163,7 +193,7 @@ class Laboratory:
                 if canonical_digest(evidence)!=c["digest"] or payload["evidence_digest"]!=c["digest"]:
                     raise ValueError("Candidate evidence integrity mismatch.")
                 result.update({"digest":c["digest"],"review":c["verdict"],"dissent":c["dissent"],
-                    "arena_correct":evidence["arena"]["candidate"]["correct"],
+                    "original_arena_correct":evidence["arena"]["candidate"]["correct"],"revision":evidence.get("revision",False),
                     "stress":evidence["stress"]["candidate"],"eligible":evidence["stress"]["eligible_for_review"] and
                        r["invalidated"] is None and c["verdict"]=="accept-evidence"})
             return result
