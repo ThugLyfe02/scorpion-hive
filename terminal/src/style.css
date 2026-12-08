@@ -38,3 +38,5 @@
 .hq-forge{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:center;gap:5px 9px;margin:10px 0;padding:10px;border:1px solid #59616b;border-radius:8px;background:#111b25}.hq-forge label{font-size:12px}.hq-forge select{margin:0;min-width:0}@media(max-width:380px){.hq-forge{grid-template-columns:1fr}}
 
 .live-tile.raid-pad{background:#33234a;color:#e6c4ff;border-color:#bc9af0}
+
+#foundry-consent{width:auto;margin-right:8px}

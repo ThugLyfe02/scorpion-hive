@@ -107,5 +107,5 @@ async function connect(){
   el("connection").textContent="Offline practice";el("details").textContent="Discord handshake unavailable. Practice still works.";
  }finally{clearTimeout(timer)}
 }
-initLinked();
+initLinked(seed=>{panel('rift');rift.launchSeed(seed)});
 connect();

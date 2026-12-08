@@ -206,3 +206,14 @@ class TerminalTests(unittest.IsolatedAsyncioTestCase):
         # separately handled by the ordinary logout endpoint.
         self.assertEqual((await self.request("logout",{},a)).status,200)
         self.assertEqual((await self.request("live-snapshot",{"code":code},a)).status,401)
+
+    async def test_foundry_member_submission_no_founder_authority(self):
+        a=await self.pair("a");b=await self.pair("b")
+        r=await self.request("foundry-submit",{"title":"Browser world","seed":"TEST-01","consent":True,"actor":"b"},a)
+        self.assertEqual(r.status,200);v=await r.json()
+        self.assertEqual((await (await self.request("foundry-hub",{},b)).json())["mine"],[])
+        self.assertEqual((await self.request("foundry-review",{"id":v["id"]},a)).status,404)
+        for reviewer in ("1","2"):self.s.foundry_review(reviewer,v["id"],v["digest"],"approve",{"1","2"})
+        self.assertEqual((await (await self.request("foundry-hub",{},b)).json())["published"][0]["seed"],"TEST-01")
+        self.assertEqual((await self.request("foundry-withdraw",{"id":v["id"],"confirm":True},b)).status,400)
+        self.assertEqual((await self.request("foundry-withdraw",{"id":v["id"],"confirm":True},a)).status,200)

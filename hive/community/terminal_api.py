@@ -54,7 +54,7 @@ def app_for(store,static_root,check_member):
                 if not isinstance(body,dict):return await error("Invalid request.",400)
             except (ValueError,web.HTTPException):return await error("Invalid request.",400)
             action=request.match_info["action"]
-            if action not in {"pair","passport","mission","answer","rooms","join","room","vote","atlas","events","progress","transfer","transfer-answer","lessons","lesson","lesson-answer","expedition-hub","expedition-create","expedition-join","expedition-start","expedition-status","expedition-reveal","expedition-vote","expedition-leave","vault-hub","vault-open","vault-inspect","vault-answer","constellation","multiverse-hub","multiverse-start","multiverse-status","multiverse-choice","multiverse-compare","multiverse-abandon","oracle-hub","oracle-open","oracle-answer","world-city","world-support","world-tribunal","world-hearing","world-hearing-choice","world-events","world-event-open","world-event-answer","world-event-visibility","world-event-results","world-archive","world-challenge","world-challenge-answer","world-discovery","world-dispatch","world-dispatch-answer","odyssey-hub","odyssey-claim","odyssey-open","odyssey-answer","relay-hub","relay-create","relay-join","relay-status","relay-reveal","relay-answer","relay-close","recovery-hub","recovery-open","recovery-answer","triad-status","triad-dossier","triad-answer","arcade-hub","arcade-start","arcade-status","arcade-move","arcade-abandon","live-create","live-join","live-snapshot","live-step","live-leave","logout"}:
+            if action not in {"pair","passport","mission","answer","rooms","join","room","vote","atlas","events","progress","transfer","transfer-answer","lessons","lesson","lesson-answer","expedition-hub","expedition-create","expedition-join","expedition-start","expedition-status","expedition-reveal","expedition-vote","expedition-leave","vault-hub","vault-open","vault-inspect","vault-answer","constellation","multiverse-hub","multiverse-start","multiverse-status","multiverse-choice","multiverse-compare","multiverse-abandon","oracle-hub","oracle-open","oracle-answer","world-city","world-support","world-tribunal","world-hearing","world-hearing-choice","world-events","world-event-open","world-event-answer","world-event-visibility","world-event-results","world-archive","world-challenge","world-challenge-answer","world-discovery","world-dispatch","world-dispatch-answer","odyssey-hub","odyssey-claim","odyssey-open","odyssey-answer","relay-hub","relay-create","relay-join","relay-status","relay-reveal","relay-answer","relay-close","recovery-hub","recovery-open","recovery-answer","triad-status","triad-dossier","triad-answer","arcade-hub","arcade-start","arcade-status","arcade-move","arcade-abandon","live-create","live-join","live-snapshot","live-step","live-leave","foundry-hub","foundry-submit","foundry-withdraw","logout"}:
                 return await error("Unknown member action.",404)
             if action=="pair":
                 try:
@@ -241,6 +241,13 @@ def app_for(store,static_root,check_member):
                     result=live.step(actor,binding,body.get("code"),body.get("revision"),body.get("move"))
                 elif action=="live-leave":
                     live.leave(actor,binding);result={"left":True}
+                elif action=="foundry-hub":
+                    result=await asyncio.to_thread(store.foundry_hub,actor)
+                elif action=="foundry-submit":
+                    result=await asyncio.to_thread(store.foundry_submit,actor,body.get("title"),body.get("seed"),body.get("consent"))
+                elif action=="foundry-withdraw":
+                    if body.get("confirm") is not True:raise ValueError("Explicit confirmation required.")
+                    result={"withdrawn":await asyncio.to_thread(store.foundry_withdraw,actor,body.get("id"))}
                 elif action=="logout":
                     live.leave(actor)
 

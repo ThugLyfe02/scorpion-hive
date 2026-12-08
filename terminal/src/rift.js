@@ -53,7 +53,8 @@ export function initRift(){
  }
  function start(){if(running||panel.hidden||g.status!=="playing")return;running=true;last=0;acc=0;canvas.focus({preventScroll:true});sync();draw();frame=requestAnimationFrame(loop)}
  function reset(index,seed=g.map.seed){stop();g=createGame(index,el("rift-loadout").value,seed);seenEffects=new WeakSet();wasDash=false;previous="";sync();draw();start()}
- el("rift-world-open").addEventListener("click",()=>{const value=el("rift-world-code").value;try{const next=createGame(0,el("rift-loadout").value,value);stop();g=next;seenEffects=new WeakSet();wasDash=false;previous="";start()}catch(e){el("rift-status").textContent=e.message}});
+ function launchSeed(value){const next=createGame(0,el("rift-loadout").value,value);stop();g=next;seenEffects=new WeakSet();wasDash=false;previous="";el("rift-world-code").value=next.map.seed;start()}
+ el("rift-world-open").addEventListener("click",()=>{try{launchSeed(el("rift-world-code").value)}catch(e){el("rift-status").textContent=e.message}});
  el("rift-campaign").addEventListener("click",()=>reset(0,null));
  el("rift-audio").addEventListener("click",async()=>{const enabled=await audio.toggle();if(panel.hidden){mute();return}el("rift-audio").textContent=enabled?"Mute sound effects":"Enable sound effects";el("rift-audio").setAttribute("aria-pressed",String(enabled))});
  el("rift-fullscreen").addEventListener("click",async()=>{try{if(document.fullscreenElement===panel)await document.exitFullscreen();else if(panel.requestFullscreen)await panel.requestFullscreen();else throw Error("Fullscreen unavailable")}catch{el("rift-status").textContent="Fullscreen is unavailable in this browser."}});
@@ -84,5 +85,5 @@ export function initRift(){
  window.addEventListener("blur",()=>{stop();mute()});
  document.addEventListener("visibilitychange",()=>{if(document.hidden){stop();mute()}});
  sync();draw();
- return {enter(){sync();draw()},leave(){stop();mute()}};
+ return {enter(){sync();draw()},leave(){stop();mute()},launchSeed};
 }
