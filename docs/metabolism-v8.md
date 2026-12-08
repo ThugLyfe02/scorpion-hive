@@ -14,3 +14,6 @@ borderline spread/depth and combined evidence degradation. A perfect V7
 score does not imply passing these assumptions. Stress output is a distinct
 artifact and never promotes the candidate. This is authored educational
 evidence, not independent market validation.
+
+## Shared admission
+Arena, candidate replay and revision now share one non-queuing admission slot. A busy request is rejected before claiming a durable job. Cancelling a Discord interaction does not release the slot until the actual thread completes. /hive-lab summary exposes bounded process-local admission counters. This controls executor backlog, not all gateway CPU usage or provider work.

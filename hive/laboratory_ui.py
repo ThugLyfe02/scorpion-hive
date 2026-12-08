@@ -28,21 +28,17 @@ def register_lab(tree,guild,operators,lab,pool):
     @group.command(name="candidate",description="Replay a completed job and register adversarial evidence")
     async def candidate(i:discord.Interaction,node:str,job:str,parents:str):
         if not await begin(i):return
-        # One pending laboratory replay at a time, without queuing unbounded work.
-        if candidate_gate.locked():return await send(i,"Laboratory replay busy.")
-        async with candidate_gate:
-            try:r=await asyncio.get_running_loop().run_in_executor(pool,lab.register,str(i.user.id),node,job,deps(parents))
-            except ValueError as e:return await send(i,str(e))
-            await send(i,json.dumps(r))
-    candidate_gate=asyncio.Lock()
+        try:r=await pool.submit(lab.register,str(i.user.id),node,job,deps(parents))
+        except ValueError as e:return await send(i,str(e))
+        except Exception:return await send(i,"Laboratory replay failed; no candidate qualification.")
+        await send(i,json.dumps(r))
     @group.command(name="revise",description="Generate a bounded failure-informed revision from reviewed parent")
     async def revise(i:discord.Interaction,node:str,parent:str):
         if not await begin(i):return
-        if candidate_gate.locked():return await send(i,"Laboratory replay busy.")
-        async with candidate_gate:
-            try:r=await asyncio.get_running_loop().run_in_executor(pool,lab.revise,str(i.user.id),node,parent)
-            except ValueError as e:return await send(i,str(e))
-            await send(i,json.dumps(r))
+        try:r=await pool.submit(lab.revise,str(i.user.id),node,parent)
+        except ValueError as e:return await send(i,str(e))
+        except Exception:return await send(i,"Laboratory revision failed; no candidate qualification.")
+        await send(i,json.dumps(r))
     @group.command(name="review",description="Independent founder reviews evidence with explicit dissent")
     async def review(i:discord.Interaction,node:str,digest:str,verdict:str,dissent:str):
         await call(i,lab.review,node,digest,verdict,dissent)
@@ -60,4 +56,8 @@ def register_lab(tree,guild,operators,lab,pool):
         await call(i,lab.pip,node)
     @group.command(name="summary",description="Inspect aggregate research registry status")
     async def summary(i:discord.Interaction):
-        await call(i,lab.summary)
+        if not await begin(i):return
+        try:r=await asyncio.to_thread(lab.summary,str(i.user.id))
+        except ValueError as e:return await send(i,str(e))
+        r["research_admission"]=pool.snapshot()
+        await send(i,json.dumps(r))

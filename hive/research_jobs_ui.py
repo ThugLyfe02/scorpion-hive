@@ -1,6 +1,5 @@
 """Explicit founder research job execution, separate from the default thread pool."""
 import asyncio
-from concurrent.futures import ThreadPoolExecutor
 import discord
 
 def register_jobs(tree,guild,operators,jobs,pool):
@@ -21,17 +20,11 @@ def register_jobs(tree,guild,operators,jobs,pool):
     @tree.command(name="arena-run",description="Founder: execute one queued bounded local research job",guild=guild)
     async def run(i:discord.Interaction,job_id:str):
         if not await begin(i):return
-        # Claim before scheduling to prevent an unbounded executor backlog.
-        try:lease=await asyncio.to_thread(jobs.claim,str(i.user.id),job_id)
-        except ValueError as e:return await send(i,str(e))
-        def work():
-            from .research_worker import run_isolated
-            try:
-                r=run_isolated();jobs.finish(job_id,lease,r);return r
-            except BaseException:
-                jobs.fail(job_id,lease);raise
+        # Claim and execute inside the shared slot. A busy slot never claims a job.
+        # ResearchJobs owns failure persistence and stale lease handling.
         try:
-            r=await asyncio.get_running_loop().run_in_executor(pool,work)
+            r=await pool.submit(jobs.run,str(i.user.id),job_id)
+        except ValueError as e:return await send(i,str(e))
         except Exception:return await send(i,"Job failed or interrupted; inspect the durable record.")
         await send(i,f"{r['policies']} policies · {r['evaluated_decisions']} synthetic decisions · candidate {r['candidate']['correct']}/{r['evaluation_cases']} · eligible for review: {r['eligible_for_review']}. No promotion. Job {job_id}.")
     @tree.command(name="arena-inspect",description="Founder: inspect durable tournament evidence",guild=guild)

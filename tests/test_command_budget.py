@@ -2,7 +2,7 @@
 import tempfile
 import unittest
 from pathlib import Path
-from concurrent.futures import ThreadPoolExecutor
+from hive.admission import ResearchAdmission
 import discord
 from discord import app_commands
 from hive.community.research import Research
@@ -21,7 +21,9 @@ from hive.laboratory_ui import register_lab
 
 class CommandBudget(unittest.IsolatedAsyncioTestCase):
     async def test_full_command_tree_and_old_launcher(self):
-        with tempfile.TemporaryDirectory() as d, ThreadPoolExecutor(max_workers=1) as pool:
+        pool=ResearchAdmission()
+        self.addAsyncCleanup(pool.close)
+        with tempfile.TemporaryDirectory() as d:
             s=Research(Path(d)/"db");operators={1,2}
             client=discord.Client(intents=discord.Intents.none())
             tree=app_commands.CommandTree(client);guild=discord.Object(id=123)

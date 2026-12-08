@@ -39,7 +39,7 @@ def run_gateway():
                     self.terminal_runner=None
             finally:
                 if research_pool is not None:
-                    await asyncio.to_thread(research_pool.shutdown,wait=True,cancel_futures=True)
+                    await research_pool.close()
                 await super().close()
     client = HiveClient(intents=discord.Intents(guilds=True))
     tree = app_commands.CommandTree(client)
@@ -115,11 +115,11 @@ def run_gateway():
             from hive.forge_ui import register_forge
             register_forge(tree,guild,operators,Forge(community,operators))
         if os.environ.get("HIVE_RESEARCH_JOBS_ENABLED","false").lower()=="true":
-            from concurrent.futures import ThreadPoolExecutor
+            from hive.admission import ResearchAdmission
             from hive.research_jobs import ResearchJobs
             from hive.research_jobs_ui import register_jobs
             research_jobs=ResearchJobs(community,operators)
-            research_pool=ThreadPoolExecutor(max_workers=1,thread_name_prefix="hive-research")
+            research_pool=ResearchAdmission()
             register_jobs(tree,guild,operators,research_jobs,research_pool)
             if len(operators)>=2:
                 from hive.laboratory import Laboratory
