@@ -1,4 +1,5 @@
-import {createHQ,walk,nearby,enterPortal,PORTALS,WALLS,SUITS,WIDTH,HEIGHT,STEP} from "./hq-engine.mjs";
+import {drawPerspective} from "./hq-3d.mjs";
+import {createHQ,customize,walk,nearby,enterPortal,PORTALS,WALLS,SUITS,WIDTH,HEIGHT,STEP} from "./hq-engine.mjs";
 export function initHQ(navigate){
  const el=id=>document.getElementById(id),panel=el("panel-hq"),canvas=el("hq-canvas"),ctx=canvas.getContext("2d");
  const keys={KeyW:"up",ArrowUp:"up",KeyS:"down",ArrowDown:"down",KeyA:"left",ArrowLeft:"left",KeyD:"right",ArrowRight:"right",ShiftLeft:"sprint"};
@@ -19,6 +20,10 @@ export function initHQ(navigate){
   W=innerWidth<=600?480:760;H=480;const dpr=Math.min(2,devicePixelRatio||1);
   if(canvas.width!==Math.round(W*dpr)||canvas.height!==Math.round(H*dpr)){canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr)}
   ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
+  if(el("hq-projection").value==="perspective"){
+   drawPerspective(ctx,h,W,H,{width:WIDTH,height:HEIGHT,walls:WALLS,portals:PORTALS,suits:SUITS});
+   miniMap();return;
+  }
   const x=Math.max(0,Math.min(WIDTH-W,h.x-W/2)),y=Math.max(0,Math.min(HEIGHT-H,h.y-H/2)),t=reduce.matches?0:h.ticks/60;
   ctx.fillStyle="#0b1118";ctx.fillRect(0,0,W,H);ctx.save();ctx.translate(-x,-y);
   // Perspective-inspired floor panels, inset architecture, illuminated corridors.
@@ -46,6 +51,7 @@ export function initHQ(navigate){
   ctx.strokeStyle="#e7c676";ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,33,0,Math.PI*2);ctx.stroke();ctx.fillStyle="#e7c676";ctx.font="bold 27px system-ui";ctx.textAlign="center";ctx.fillText("S",0,9);ctx.restore();
   const c=SUITS[h.suit];glow(h.x,h.y,42,c+"44");
   ctx.save();ctx.translate(h.x,h.y);ctx.rotate(Math.atan2(h.dy,h.dx)+Math.PI/2);
+  if(h.armor==="heavy")ctx.scale(1.18,1);if(h.armor==="recon")ctx.scale(.86,1);
   ctx.fillStyle="#0008";ctx.beginPath();ctx.ellipse(3,6,15,13,0,0,Math.PI*2);ctx.fill();
   // Armored humanoid silhouette, directional visor and shoulder plates.
   poly([[-10,-5],[-17,0],[-12,10],[-6,5],[6,5],[12,10],[17,0],[10,-5]],"#283b4e",c);
@@ -53,14 +59,19 @@ export function initHQ(navigate){
   ctx.fillStyle="#3b5265";ctx.fillRect(-7,-10,14,14);
   ctx.beginPath();ctx.arc(0,-9,8,0,Math.PI*2);ctx.fill();ctx.strokeStyle=c;ctx.stroke();
   ctx.fillStyle=c;ctx.fillRect(-5,-13,10,3);ctx.restore();
-  ctx.restore();
+  if(h.aura==="halo"){ctx.strokeStyle=c;ctx.beginPath();ctx.arc(h.x,h.y,24,0,Math.PI*2);ctx.stroke()}
+  if(h.aura==="ion"){ctx.fillStyle=c;ctx.fillRect(h.x-22,h.y-2,4,4);ctx.fillRect(h.x+18,h.y-2,4,4)}
+  ctx.restore();miniMap();
+ }
+ function miniMap(){
   const m=.09,mx=W-WIDTH*m-10,my=10;ctx.fillStyle="#070b10e8";ctx.fillRect(mx-4,my-4,WIDTH*m+8,HEIGHT*m+8);
   ctx.fillStyle="#455868";for(const w of WALLS)ctx.fillRect(mx+w.x*m,my+w.y*m,w.w*m,w.h*m);
   for(const p of PORTALS){ctx.fillStyle=p.color;ctx.fillRect(mx+p.x*m-2,my+p.y*m-2,4,4)}ctx.fillStyle="#fff";ctx.fillRect(mx+h.x*m-2,my+h.y*m-2,4,4);
  }
- function stop(){active=false;cancelAnimationFrame(frame);clear();last=acc=0;sync();draw()}
+ function stop(){active=false;cancelAnimationFrame(frame);clear();last=acc=0;if(!panel.hidden){sync();draw()}}
  function loop(t){if(!active||panel.hidden||document.hidden){stop();return}if(last)acc+=Math.min(.1,(t-last)/1000);last=t;while(acc>=STEP){walk(h,input());acc-=STEP}sync();draw();frame=requestAnimationFrame(loop)}
  function start(){if(active||panel.hidden||document.hidden)return;active=true;last=acc=0;sync();draw();frame=requestAnimationFrame(loop)}
+ for(const id of ["hq-projection","hq-armor","hq-aura"])el(id).addEventListener("change",()=>{customize(h,el("hq-armor").value,el("hq-aura").value);draw()});
  el("hq-enter").addEventListener("click",enter);el("hq-suit").addEventListener("change",()=>{h.suit=el("hq-suit").value;draw()});
  canvas.addEventListener("pointerdown",()=>canvas.focus({preventScroll:true}));
  canvas.addEventListener("keydown",e=>{if(e.code==="KeyE"||e.code==="Enter"){e.preventDefault();enter()}else if(keys[e.code]){e.preventDefault();if(active)held.add(e.code)}});

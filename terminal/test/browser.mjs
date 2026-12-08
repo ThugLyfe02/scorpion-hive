@@ -104,6 +104,11 @@ try{
   await page.keyboard.up("KeyS");
   await page.getByRole("button",{name:"Enter POLYMATH",exact:true}).waitFor();
   await page.screenshot({path:resolve(evidence,name+"-genesis-hq.png"),fullPage:true});
+  await page.getByLabel("World view",{exact:true}).selectOption("perspective");
+  await page.getByLabel("Armor profile",{exact:true}).selectOption("heavy");
+  await page.getByLabel("Cosmetic effect",{exact:true}).selectOption("halo");
+  await page.screenshot({path:resolve(evidence,name+"-hq-perspective.png"),fullPage:true});
+  await page.locator("#hq-canvas").focus();
   await page.keyboard.press("KeyE");
   await page.locator("#panel-transfer").waitFor();
   const hqTicks=await hq.getAttribute("data-ticks");await page.waitForTimeout(100);assert.equal(await hq.getAttribute("data-ticks"),hqTicks);

@@ -14,7 +14,9 @@ export const WALLS=Object.freeze([
  {x:556,y:350,w:168,h:100}
 ]);
 export const SUITS=Object.freeze({phantom:"#84dcff",aegis:"#9fe0a5",nemesis:"#ff9db2",foundry:"#e7c676"});
-export function createHQ(suit="phantom"){if(!Object.hasOwn(SUITS,suit))throw Error("Unknown suit");return {x:640,y:505,dx:0,dy:-1,ticks:0,suit,visited:new Set()}}
+export const ARMOR=Object.freeze(["standard","heavy","recon"]),AURAS=Object.freeze(["none","halo","ion"]);
+export function customize(h,armor,aura){if(!ARMOR.includes(armor)||!AURAS.includes(aura))throw Error("Invalid cosmetic selection");h.armor=armor;h.aura=aura;return h}
+export function createHQ(suit="phantom"){if(!Object.hasOwn(SUITS,suit))throw Error("Unknown suit");return {x:640,y:505,dx:0,dy:-1,ticks:0,suit,armor:"standard",aura:"none",visited:new Set()}}
 export function collision(x,y){
  return WALLS.some(w=>{const a=Math.max(w.x,Math.min(x,w.x+w.w)),b=Math.max(w.y,Math.min(y,w.y+w.h));return (a-x)**2+(b-y)**2<RADIUS**2});
 }
