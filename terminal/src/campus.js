@@ -6,7 +6,7 @@ export function campusExperience({token,content,heading,make,action,visible}){
  function stop(){
   epoch++;cancelAnimationFrame(frame);clearInterval(interval);clearTimeout(timeout);
   clearEvents();clearEvents=()=>{};held.clear();touch.clear();scene=null;
-  if(ws){const old=ws;ws=null;old.close()}
+  if(ws){const old=ws;ws=null;old.close(1000,'leave')}
  }
  function mask(){return [...held].map(k=>KEYS[k]).concat([...touch.values()]).reduce((a,b)=>a|b,0)}
  function send(){
@@ -22,15 +22,15 @@ export function campusExperience({token,content,heading,make,action,visible}){
   const label=make("label"," I consent to shared campus presence.");label.prepend(consent);
   content.append(label,action("Create live campus",async()=>{if(!consent.checked)throw Error("Consent required.");connect(null)}),
    code,action("Join live campus",async()=>{if(!consent.checked)throw Error("Consent required.");connect(code.value.trim())}),
-   make("p","Rooms are ephemeral. Returning requires joining an existing room by code; your position resets. Only the two actual relay occupants can earn a durable Convergence milestone; no chat or persistent motion history.","fine"));
+   make("p","Rooms are ephemeral. Interrupted connections may resume the same position within 20 seconds using the same linked session. Intentional departure releases your slot. Only the two actual relay occupants can earn a durable Convergence milestone; no chat or persistent motion history.","fine"));
  }
- function connect(code){
+ function connect(code,resume=false){
   stop();if(!visible()||!token())return;
   heading("GENESIS LIVE PRIME");content.append(make("p","Connecting to the shared world…"),action("Cancel connection",async()=>lobby()));
   const id=epoch,url=new URL("./campus",location.href);url.protocol=location.protocol==="https:"?"wss:":"ws:";
   const socket=new WebSocket(url);ws=socket;seq=0;
   timeout=setTimeout(()=>{if(id===epoch){stop();heading("Campus unavailable");content.append(action("Return to campus lobby",async()=>lobby()))}},8000);
-  socket.onopen=()=>{if(id===epoch)socket.send(JSON.stringify({token:token(),code,consent:true}))};
+  socket.onopen=()=>{if(id===epoch)socket.send(JSON.stringify({token:token(),code,consent:true,resume}))};
   socket.onmessage=event=>{
    if(id!==epoch||!visible())return;
    let r;try{r=JSON.parse(event.data)}catch{return}
@@ -39,7 +39,9 @@ export function campusExperience({token,content,heading,make,action,visible}){
     scene.previous=scene.latest;scene.latest=r;scene.received=performance.now();sync();
    }
   };
-  socket.onclose=()=>{if(id===epoch){stop();if(visible()){heading("Campus disconnected");content.append(make("p","Connection closed. Rejoin using your crew code if the room still exists."),action("Return to campus lobby",async()=>lobby()))}}};
+  socket.onclose=event=>{if(id===epoch){const prior=scene?.world.code||code;stop();if(visible()){heading("Campus disconnected");content.append(make("p","If the connection was interrupted, your reserved slot can be recovered for up to 20 seconds using this session."));
+   if(prior&&(event.code===1001||event.code===1006))content.append(action("Resume interrupted campus",async()=>connect(prior,true)));
+   content.append(action("Return to campus lobby",async()=>lobby()))}}};
  }
  let canvas,ctx,status,crew,civic;
  const landmarks={citadel:[170,72],observatory:[480,75],foundry:[790,75],athenaeum:[170,565],rift:[480,565],convergence:[790,565]};

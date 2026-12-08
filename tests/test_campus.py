@@ -41,3 +41,26 @@ class CampusTest(unittest.TestCase):
         self.c.leave("a");self.assertEqual(len(self.r.pilots),3)
         for a in ("b","c","d"):self.c.leave(a)
         self.assertEqual(self.c.status()["rooms"],0)
+
+    def test_same_session_resume_preserves_position_but_clears_input(self):
+        self.a.binding="a-bound"
+        self.drive(self.a,8,12);x=self.a.x
+        self.assertTrue(self.c.park("a",self.a))
+        self.assertEqual(len(self.r.pilots),1)
+        self.assertEqual(self.c.status()["reserved_slots"],1)
+        with self.assertRaises(ValueError):self.c.resume("a",self.r.code,"wrong",True,"phantom")
+        with self.assertRaises(ValueError):self.c.join("a",self.r.code,"phantom",True)
+        for actor in ("c","d"):self.c.join(actor,self.r.code,"phantom",True)
+        with self.assertRaises(ValueError):self.c.join("e",self.r.code,"phantom",True)
+        self.c.tick()
+        room,p=self.c.resume("a",self.r.code,"a-bound",True,"aegis")
+        self.assertIs(room,self.r);self.assertIs(p,self.a);self.assertEqual(p.x,x)
+        self.assertEqual((p.mask,p.seq,p.suit),(0,-1,"aegis"))
+        self.assertEqual(self.c.status()["reserved_slots"],0)
+    def test_lease_expiry_and_explicit_leave(self):
+        self.a.binding="a-bound"
+        self.c.park("a",self.a);self.now+=21;self.c.tick()
+        with self.assertRaises(ValueError):self.c.resume("a",self.r.code,"a-bound",True,"phantom")
+        _,p=self.c.join("a",self.r.code,"phantom",True,"a-bound")
+        self.c.park("a",p);self.c.leave("a")
+        self.assertEqual(self.c.status()["reserved_slots"],0)

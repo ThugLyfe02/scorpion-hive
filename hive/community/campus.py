@@ -17,6 +17,7 @@ RADIUS=12
 STEP=.05
 SPEED=180
 LEASE=.40
+RECONNECT_TTL=20
 MAX_ROOMS=4
 MAX_PEERS=4
 MAX_SOCKETS=20
@@ -50,6 +51,7 @@ class Room:
     occupants:tuple=()
     persisted:bool=False
     witnesses:tuple=()
+    parked:dict=field(default_factory=dict)
 
 class Campus:
     def __init__(self,clock=time.monotonic):
@@ -58,17 +60,46 @@ class Campus:
         self.sockets=set()
         self.districts=[]
         self.metrics={"rooms_created":0,"connections":0,"inputs":0,"rejected":0,"cooperative_completions":0,"ticks":0}
+    def prune(self):
+        now=self.clock()
+        for code,r in list(self.rooms.items()):
+            for actor,(_,expiry) in list(r.parked.items()):
+                if expiry<=now:del r.parked[actor]
+            if not r.pilots and not r.parked:del self.rooms[code]
+    def park(self,actor,pilot):
+        # Only a previously authenticated interrupted transport can park.
+        self.prune()
+        for r in self.rooms.values():
+            if r.pilots.get(actor) is pilot:
+                pilot.mask=0;pilot.until=0;pilot.seq=-1;pilot.next_input=0
+                del r.pilots[actor];r.parked[actor]=(pilot,self.clock()+RECONNECT_TTL)
+                r.sync_ticks=0 if not r.complete else r.sync_ticks
+                self.metrics["parked"]=self.metrics.get("parked",0)+1
+                return True
+        return False
+    def resume(self,actor,code,binding,consent,suit):
+        self.prune()
+        if consent is not True or not isinstance(code,str) or not CODE.fullmatch(code) or not binding:
+            raise ValueError("Invalid reconnect request.")
+        room=self.rooms.get(code);parked=room.parked.get(actor) if room else None
+        if not parked or parked[0].binding!=binding:raise ValueError("Reconnect lease unavailable.")
+        p=parked[0]
+        # No client-selected position or old input. The original slot is reserved.
+        del room.parked[actor];p.mask=0;p.until=0;p.seq=-1;p.next_input=0;p.suit=suit
+        room.pilots[actor]=p;self.metrics["resumed"]=self.metrics.get("resumed",0)+1
+        return room,p
     def join(self,actor,code,suit,consent,binding=""):
         if consent is not True:raise ValueError("Presence consent required.")
-        if any(actor in r.pilots for r in self.rooms.values()):raise ValueError("Already connected.")
+        self.prune()
+        if any(actor in r.pilots or actor in r.parked for r in self.rooms.values()):raise ValueError("Already connected.")
         if code is None:
             if len(self.rooms)>=MAX_ROOMS:raise ValueError("Campus capacity reached.")
             code=secrets.token_hex(8);room=Room(code);self.rooms[code]=room;self.metrics["rooms_created"]+=1
         elif not isinstance(code,str) or not CODE.fullmatch(code) or code not in self.rooms:
             raise ValueError("Room unavailable.")
         else:room=self.rooms[code]
-        if len(room.pilots)>=MAX_PEERS:raise ValueError("Room full.")
-        slot=next(i for i in range(MAX_PEERS) if all(p.slot!=i for p in room.pilots.values()))
+        if len(room.pilots)+len(room.parked)>=MAX_PEERS:raise ValueError("Room full.")
+        slot=next(i for i in range(MAX_PEERS) if all(p.slot!=i for p in list(room.pilots.values())+[v[0] for v in room.parked.values()]))
         p=Pilot(slot,140+slot*40,320,suit,binding=binding)
         room.pilots[actor]=p;self.metrics["connections"]+=1
         return room,p
@@ -76,8 +107,9 @@ class Campus:
         for code,r in list(self.rooms.items()):
             p=r.pilots.get(actor)
             if p is not None and (expected is None or p is expected):
-                del r.pilots[actor];r.sync_ticks=0
-                if not r.pilots:del self.rooms[code]
+                del r.pilots[actor];r.sync_ticks=0 if not r.complete else r.sync_ticks
+            if expected is None:r.parked.pop(actor,None)
+            if not r.pilots and not r.parked:del self.rooms[code]
     def input(self,p,seq,mask):
         now=self.clock()
         if type(seq) is not int or not p.seq<seq<=2**31-1 or type(mask) is not int or not 0<=mask<=15 or now<p.next_input:
@@ -85,7 +117,7 @@ class Campus:
         p.seq=seq;p.mask=mask;p.until=now+LEASE;p.next_input=now+.045
         self.metrics["inputs"]+=1;return True
     def tick(self):
-        now=self.clock();self.metrics["ticks"]+=1
+        self.prune();now=self.clock();self.metrics["ticks"]+=1
         for r in self.rooms.values():
             r.ticks+=1
             for p in r.pilots.values():
@@ -108,7 +140,7 @@ class Campus:
                 "players":[{"slot":v.slot,"x":round(v.x,2),"y":round(v.y,2),"suit":v.suit} for v in sorted(r.pilots.values(),key=lambda p:p.slot)],
                 "progress":min(40,r.sync_ticks),"complete":r.complete,"recorded":r.persisted,"districts":self.districts}
     def status(self):
-        return {**self.metrics,"rooms":len(self.rooms),"players":sum(len(r.pilots) for r in self.rooms.values()),"sockets":len(self.sockets)}
+        return {**self.metrics,"rooms":len(self.rooms),"players":sum(len(r.pilots) for r in self.rooms.values()),"sockets":len(self.sockets),"reserved_slots":sum(len(r.parked) for r in self.rooms.values())}
 
 def install_campus(app,store,check_member):
     campus=Campus()
@@ -154,13 +186,13 @@ def install_campus(app,store,check_member):
         if len(campus.sockets)>=MAX_SOCKETS:return web.Response(status=429)
         ws=web.WebSocketResponse(max_msg_size=1024,heartbeat=15,compress=False)
         campus.sockets.add(ws);actor=None;pilot=None
-        tasks=[]
+        tasks=[];recoverable=False
         try:
             await ws.prepare(request)
             message=await asyncio.wait_for(ws.receive(),5)
             if message.type!=WSMsgType.TEXT:raise ValueError("Invalid handshake.")
             hello=message.json()
-            if not isinstance(hello,dict) or set(hello)!={"token","code","consent"}:raise ValueError("Invalid handshake.")
+            if not isinstance(hello,dict) or set(hello) not in ({"token","code","consent"},{"token","code","consent","resume"}) or ("resume" in hello and type(hello["resume"]) is not bool):raise ValueError("Invalid handshake.")
             token=hello["token"]
             actor=await asyncio.to_thread(store.terminal_actor,token)
             if not await asyncio.wait_for(check_member(actor),5):raise ValueError("Membership required.")
@@ -169,7 +201,11 @@ def install_campus(app,store,check_member):
             # Revalidate after the external membership check.
             if await asyncio.to_thread(store.terminal_actor,token)!=actor:raise ValueError("Session changed.")
             campus.districts=await asyncio.to_thread(store.campus_districts)
-            room,pilot=campus.join(actor,hello["code"],avatar["equipped"]["suit"],hello["consent"],hashlib.sha256(token.encode("ascii")).hexdigest())
+            binding=hashlib.sha256(token.encode("ascii")).hexdigest()
+            if hello.get("resume") is True:
+                room,pilot=campus.resume(actor,hello["code"],binding,hello["consent"],avatar["equipped"]["suit"])
+            else:
+                room,pilot=campus.join(actor,hello["code"],avatar["equipped"]["suit"],hello["consent"],binding)
             observe()
             await asyncio.wait_for(ws.send_json({"type":"welcome","width":WIDTH,"height":HEIGHT,"walls":WALLS,"pads":PADS,**{k:v for k,v in campus.view(room,pilot).items() if k!="type"}}),2)
             async def receive():
@@ -186,6 +222,7 @@ def install_campus(app,store,check_member):
                     except ValueError:break
                     if not isinstance(data,dict) or set(data)!={"seq","mask"}:break
                     campus.input(pilot,data["seq"],data["mask"])
+                return ws.close_code in (1001,1006)
             async def send():
                 while room.pilots.get(actor) is pilot and not ws.closed:
                     await asyncio.wait_for(ws.send_json(campus.view(room,pilot)),2)
@@ -197,12 +234,16 @@ def install_campus(app,store,check_member):
                     if await asyncio.to_thread(store.terminal_actor,token)!=actor or not await asyncio.wait_for(check_member(actor),5):return
                     observe()
             tasks=[asyncio.create_task(fn()) for fn in (receive,send,recheck)]
-            await asyncio.wait(tasks,return_when=asyncio.FIRST_COMPLETED)
+            done,_=await asyncio.wait(tasks,return_when=asyncio.FIRST_COMPLETED)
+            # Never preserve a lease after policy/session failure or malformed input.
+            recoverable=tasks[0] in done and tasks[2] not in done and not tasks[0].cancelled() and tasks[0].exception() is None and tasks[0].result() is True
         except (ValueError,TypeError,asyncio.TimeoutError,ConnectionError):pass
         finally:
             for task in tasks:task.cancel()
             if tasks:await asyncio.gather(*tasks,return_exceptions=True)
-            if actor is not None and pilot is not None:campus.leave(actor,pilot)
+            if actor is not None and pilot is not None:
+                if recoverable:campus.park(actor,pilot)
+                else:campus.leave(actor,pilot)
             campus.sockets.discard(ws);observe()
             if ws.prepared and not ws.closed:await ws.close(code=1000)
         return ws
