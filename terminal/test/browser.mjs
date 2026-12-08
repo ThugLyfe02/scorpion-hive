@@ -139,6 +139,13 @@ try{
   await page.getByRole("button",{name:"Pause timeline",exact:true}).click();
   const tick=await chrono.getAttribute("data-tick");await page.waitForTimeout(100);assert.equal(await chrono.getAttribute("data-tick"),tick);
   await page.screenshot({path:resolve(evidence,name+"-chronos.png"),fullPage:true});
+  await page.getByRole("button",{name:"10 Phantom Zero",exact:true}).click();
+  const stealth=page.locator("#phantom-canvas");await stealth.waitFor();
+  await page.getByRole("button",{name:"Start / resume infiltration",exact:true}).click();
+  await page.keyboard.down("KeyD");await page.waitForFunction(()=>Number(document.querySelector("#phantom-canvas").dataset.x)>90);await page.keyboard.up("KeyD");
+  await page.keyboard.press("KeyF");await page.waitForFunction(()=>document.querySelector("#phantom-decoys").textContent==="1");
+  await page.getByRole("button",{name:"Pause infiltration",exact:true}).click();
+  await page.screenshot({path:resolve(evidence,name+"-phantom.png"),fullPage:true});
   await checkOverflow(page);assert.deepEqual(errors,[]);
   await page.reload();await page.getByText("Standalone practice",{exact:true}).waitFor();
   await page.getByRole("button",{name:"03 Passport"}).click();
