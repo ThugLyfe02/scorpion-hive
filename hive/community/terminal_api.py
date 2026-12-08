@@ -47,7 +47,7 @@ def app_for(store,static_root,check_member):
                 if not isinstance(body,dict):return await error("Invalid request.",400)
             except (ValueError,web.HTTPException):return await error("Invalid request.",400)
             action=request.match_info["action"]
-            if action not in {"pair","passport","mission","answer","rooms","join","room","vote","atlas","events","progress","transfer","transfer-answer","lessons","lesson","lesson-answer","expedition-hub","expedition-create","expedition-join","expedition-start","expedition-status","expedition-reveal","expedition-vote","expedition-leave","logout"}:
+            if action not in {"pair","passport","mission","answer","rooms","join","room","vote","atlas","events","progress","transfer","transfer-answer","lessons","lesson","lesson-answer","expedition-hub","expedition-create","expedition-join","expedition-start","expedition-status","expedition-reveal","expedition-vote","expedition-leave","vault-hub","vault-open","vault-inspect","vault-answer","constellation","logout"}:
                 return await error("Unknown member action.",404)
             if action=="pair":
                 try:
@@ -112,6 +112,16 @@ def app_for(store,static_root,check_member):
                     if action in ("expedition-reveal","expedition-vote"):args.append(body.get("chapter"))
                     if action=="expedition-vote":args.append(body.get("answer"))
                     if action=="expedition-leave" and body.get("confirm") is not True:raise ValueError("Explicit confirmation required.")
+                    result=await asyncio.to_thread(fn,*args)
+                elif action=="vault-hub":
+                    result={"dossiers":await asyncio.to_thread(store.vault_hub,actor)}
+                elif action=="constellation":
+                    result=await asyncio.to_thread(store.constellation,actor)
+                elif action in ("vault-open","vault-inspect","vault-answer"):
+                    fn={"vault-open":store.vault_open,"vault-inspect":store.vault_inspect,"vault-answer":store.vault_answer}[action]
+                    args=[actor,body.get("dossier")]
+                    if action=="vault-inspect":args.append(body.get("exhibit"))
+                    if action=="vault-answer":args.append(body.get("answer"))
                     result=await asyncio.to_thread(fn,*args)
                 elif action=="logout":
                     await asyncio.to_thread(store.revoke_terminal,actor)

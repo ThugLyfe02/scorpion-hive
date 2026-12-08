@@ -36,6 +36,9 @@ export function initLinked(){
   content.append(grid,make("h3","Expedition seals"));
   for(const seal of p.expedition_seals||[])content.append(make("span",seal,"expedition-seal"));
   if(!(p.expedition_seals||[]).length)content.append(make("p","Complete a crew expedition to unlock a seal.","fine"));
+  content.append(make("h3","Vault seals"));
+  for(const seal of p.vault_seals||[])content.append(make("span",seal,"expedition-seal"));
+  if(!(p.vault_seals||[]).length)content.append(make("p","Investigate a solo dossier to recover a seal.","fine"));
   content.append(make("h3","Intelligence DNA"));
   for(const [topic,r] of Object.entries(data.dna))content.append(make("p",topic+" · Foundations "+r.initial_correct+"/"+r.initial_attempted+" · Transfer "+r.transfer_correct+"/"+r.transfer_attempted));
   if(!Object.keys(data.dna).length)content.append(make("p","No topic-level assessment evidence yet."));
@@ -183,7 +186,57 @@ export function initLinked(){
     action("Confirm leave",async()=>{await api("expedition-leave",{code:r.code,confirm:true});await expeditions()}));
   }));
  }
- const handlers={passport,mission,rooms,atlas,events,transfer,lab,progress,expeditions};
+ async function vault(){
+  stopLive();
+  const {dossiers}=await api("vault-hub");
+  heading("MIRAGE VAULT");
+  content.append(make("p","Recovered transmissions. Four sealed exhibits. One verdict. Investigate at your own pace."));
+  for(const d of dossiers){
+   const card=make("article",undefined,"expedition-card");
+   card.append(make("small",d.complete?"RESOLVED":d.inspected+"/4 EXHIBITS"),make("h3",d.title),
+      make("p",d.premise),action("Open "+d.title,async()=>showVault(await api("vault-open",{dossier:d.id}))));
+   content.append(card);
+  }
+ }
+ async function showVault(r){
+  heading(r.title);content.append(make("p","CLASSIFIED // MIRAGE VAULT","eyebrow"),make("p",r.premise));
+  const track=make("div",undefined,"expedition-track");
+  for(let i=0;i<r.exhibits.length;i++)track.append(make("span",String.fromCharCode(65+i),r.exhibits[i].text?"done":""));
+  content.append(track,make("p",r.inspected+"/4 exhibits examined","verdict"));
+  for(const x of r.exhibits){
+   const card=make("article",undefined,x.text?"lineage":"expedition-secret");
+   card.append(make("small",x.label),make("p",x.text||"SEALED / evidence not yet examined"));
+   if(!x.text)card.append(action("Inspect "+String.fromCharCode(65+x.index),async()=>showVault(await api("vault-inspect",{dossier:r.id,exhibit:x.index}))));
+   content.append(card);
+  }
+  if(r.choices){
+   content.append(make("h3","Your verdict"));
+   r.choices.forEach((c,n)=>content.append(action(c,async()=>showVault(await api("vault-answer",{dossier:r.id,answer:n})))));
+  }
+  if(r.complete){
+   content.append(make("h3","Verdict recorded"),make("p",r.correct?"Supported conclusion":"Learning opportunity","verdict"),
+     make("p",r.debrief),make("span",r.seal,"expedition-seal"));
+  }
+  content.append(action("Vault archive",vault),action("View the Constellation",constellation));
+ }
+ async function constellation(){
+  stopLive();
+  const r=await api("constellation");heading("THE CONSTELLATION");
+  content.append(make("p","A shared fictional archive, unlocked by distinct real opted-in investigators. No individual rankings."),
+    make("p",r.contributors+" current investigators","verdict"));
+  const map=make("div",undefined,"constellation-map");
+  for(const node of r.nodes){
+   const item=make("article",undefined,"constellation-node"+(node.unlocked?" unlocked":""));
+   const marker=make("span",node.unlocked?"◆":"◇","constellation-marker");marker.setAttribute("aria-hidden","true");
+   const body=make("div");
+   body.append(make("small",node.unlocked?"SIGNAL RECOVERED":"SIGNAL DORMANT"),make("h3",node.title),
+    make("p",node.unlocked?node.lore:"Milestone: "+node.threshold+" distinct investigators"));
+   item.append(marker,body);map.append(item);
+  }
+  content.append(map,make("p","Previously reached anonymous lore remains unlocked. No deadlines, prizes, or scarcity.","fine"),
+   action("Investigate the Vault",vault),action("Assemble an expedition",expeditions));
+ }
+ const handlers={passport,mission,rooms,atlas,events,transfer,lab,progress,expeditions,vault,constellation};
  // One opt-in room, no background-tab or hidden-panel polling; every request is
  // authenticated by the existing membership check. Busy user actions take priority.
  setInterval(()=>{

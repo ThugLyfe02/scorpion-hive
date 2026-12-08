@@ -74,6 +74,7 @@ try{
  await p2.getByRole("button",{name:/Join THE FRACTURE/}).click();
  await p1.getByRole("button",{name:"Refresh dossier",exact:true}).click();
  await p1.getByRole("button",{name:"Launch expedition",exact:true}).click();
+ await p1.getByText(/EYES ONLY/).waitFor();
  await p2.getByRole("button",{name:"Refresh dossier",exact:true}).click();
  await p2.getByText(/EYES ONLY/).waitFor();
  assert.match(await p1.locator(".expedition-secret").textContent(),/14 minutes/);
@@ -91,6 +92,8 @@ try{
   await p1.getByRole("button",{name:decisions[n],exact:true}).click();
   await p1.getByText("1/2 decisions locked",{exact:true}).waitFor();
   await p2.getByRole("button",{name:decisions[n],exact:true}).click();
+  if(n<2)await p2.getByRole("button",{name:"Decrypt & share clue",exact:true}).waitFor();
+  else await p2.getByRole("heading",{name:"Dossier resolved",exact:true}).waitFor();
   await p1.getByRole("button",{name:"Refresh dossier",exact:true}).click();
   if(n<2)await p1.getByRole("button",{name:"Decrypt & share clue",exact:true}).waitFor();
  }
@@ -103,6 +106,22 @@ try{
  await p2.screenshot({path:"browser-evidence/expedition-resolved.png",fullPage:true});
  await p1.getByRole("button",{name:"Passport & DNA",exact:true}).click();
  await p1.getByText("Fracture Archivist",{exact:true}).waitFor();
+ await p1.getByRole("button",{name:"Mirage Vault",exact:true}).click();
+ await p1.getByRole("button",{name:"Open THE ECHO CHAMBER",exact:true}).click();
+ await p1.getByText("0/4 exhibits examined",{exact:true}).waitFor();
+ for(let i=0;i<4;i++){
+  await p1.getByRole("button",{name:"Inspect "+String.fromCharCode(65+i),exact:true}).click();
+  await p1.getByText((i+1)+"/4 exhibits examined",{exact:true}).waitFor();
+ }
+ await p1.getByRole("button",{name:"Inspect the independent registry and reconcile the correction",exact:true}).click();
+ await p1.getByText("Echo Cartographer",{exact:true}).waitFor();
+ await p1.screenshot({path:"browser-evidence/mirage-vault.png",fullPage:true});
+ await p2.getByRole("button",{name:"The Constellation",exact:true}).click();
+ await p2.getByText("2 current investigators",{exact:true}).waitFor();
+ await p2.getByText("FIRST SIGNAL",{exact:true}).waitFor();
+ await p2.screenshot({path:"browser-evidence/constellation.png",fullPage:true});
+ await p1.getByRole("button",{name:"Passport & DNA",exact:true}).click();
+ await p1.getByText("Echo Cartographer",{exact:true}).waitFor();
  await p1.getByRole("button",{name:"Disconnect"}).click();
  await p1.getByRole("button",{name:"Connect member session"}).waitFor();
  await p1.getByLabel("Private pairing code from /terminal-link").fill(a);

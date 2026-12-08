@@ -82,3 +82,20 @@ class TerminalTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.s.passport("b")["points"],0)
         self.members.remove("b")
         self.assertEqual((await self.request("expedition-status",{"code":code},b)).status,403)
+
+    async def test_vault_and_constellation_no_actor_spoof(self):
+        a=await self.pair("a");b=await self.pair("b")
+        r=await self.request("vault-open",{"dossier":"echo-v1","actor":"b"},a)
+        self.assertEqual(r.status,200)
+        self.assertIsNone((await r.json())["choices"])
+        self.assertEqual((await self.request("vault-answer",{"dossier":"echo-v1","answer":1},a)).status,400)
+        self.assertEqual((await self.request("vault-inspect",{"dossier":"echo-v1","exhibit":0},b)).status,400)
+        for n in range(4):
+            r=await self.request("vault-inspect",{"dossier":"echo-v1","exhibit":n},a);self.assertEqual(r.status,200)
+        r=await self.request("vault-answer",{"dossier":"echo-v1","answer":1},a)
+        self.assertTrue((await r.json())["correct"])
+        r=await self.request("constellation",{},b);data=await r.json()
+        self.assertEqual(data["contributors"],1)
+        self.assertTrue(data["nodes"][0]["unlocked"])
+        self.assertEqual(self.s.passport("b")["vault_seals"],[])
+        self.assertEqual(self.s.passport("a")["vault_seals"],["Echo Cartographer"])
