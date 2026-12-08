@@ -45,6 +45,8 @@ class Room:
     sync_ticks:int=0
     complete:bool=False
     ticks:int=0
+    occupants:tuple=()
+    persisted:bool=False
 
 class Campus:
     def __init__(self,clock=time.monotonic):
@@ -89,15 +91,17 @@ class Campus:
                 x=p.x+dx/m*SPEED*STEP;y=p.y+dy/m*SPEED*STEP
                 if not blocked(x,p.y):p.x=x
                 if not blocked(p.x,y):p.y=y
-            present=[{p.slot for p in r.pilots.values() if math.hypot(p.x-x,p.y-y)<=27} for x,y in PADS]
-            occupied=any(a!=b for a in present[0] for b in present[1])
+            present=[sorted(a for a,p in r.pilots.items() if math.hypot(p.x-x,p.y-y)<=27) for x,y in PADS]
+            pair=next(((a,b) for a in present[0] for b in present[1] if a!=b),())
             if not r.complete:
-                r.sync_ticks=r.sync_ticks+1 if occupied else 0
+                # Exactly the same pair must hold both pads for all 40 ticks.
+                r.sync_ticks=r.sync_ticks+1 if pair and pair==r.occupants else int(bool(pair))
+                r.occupants=pair
                 if r.sync_ticks>=40:r.complete=True;self.metrics["cooperative_completions"]+=1
     def view(self,r,p):
         return {"type":"snapshot","code":r.code,"you":p.slot,"tick":r.ticks,"ack":p.seq,
                 "players":[{"slot":v.slot,"x":round(v.x,2),"y":round(v.y,2),"suit":v.suit} for v in sorted(r.pilots.values(),key=lambda p:p.slot)],
-                "progress":min(40,r.sync_ticks),"complete":r.complete}
+                "progress":min(40,r.sync_ticks),"complete":r.complete,"recorded":r.persisted}
     def status(self):
         return {**self.metrics,"rooms":len(self.rooms),"players":sum(len(r.pilots) for r in self.rooms.values()),"sockets":len(self.sockets)}
 
@@ -110,12 +114,25 @@ def install_campus(app,store,check_member):
                 await asyncio.sleep(STEP)
                 campus.tick()
                 if campus.metrics["ticks"]%20==0:observe()
-                # No catch-up burst after a stalled process.
-        task=asyncio.create_task(ticker())
+        async def persist():
+            while True:
+                await asyncio.sleep(1)
+                for room in tuple(campus.rooms.values()):
+                    if room.complete and not room.persisted:
+                        # Persist only participants who actually held the relay.
+                        # No motion records. Recheck membership before writing.
+                        try:
+                            if not all(a in room.pilots for a in room.occupants):continue
+                            checks=await asyncio.gather(*(asyncio.wait_for(check_member(a),3) for a in room.occupants))
+                            if all(checks) and all(a in room.pilots for a in room.occupants):
+                                await asyncio.to_thread(store.record_convergence,room.occupants)
+                                room.persisted=True
+                        except (ValueError,asyncio.TimeoutError):pass
+        tasks=[asyncio.create_task(ticker()),asyncio.create_task(persist())]
         try:yield
         finally:
-            task.cancel()
-            await asyncio.gather(task,return_exceptions=True)
+            for task in tasks:task.cancel()
+            await asyncio.gather(*tasks,return_exceptions=True)
     app.cleanup_ctx.append(life)
     async def shutdown(app):
         await asyncio.gather(*(ws.close(code=1001,message=b"Server shutdown") for ws in tuple(campus.sockets)),return_exceptions=True)

@@ -254,3 +254,12 @@ class TerminalTests(unittest.IsolatedAsyncioTestCase):
             msg=await ws.receive(timeout=5)
             from aiohttp import WSMsgType
             self.assertIn(msg.type,(WSMsgType.CLOSE,WSMsgType.CLOSED,WSMsgType.CLOSING))
+
+    async def test_metropolis_has_no_client_completion_authority(self):
+        a=await self.pair("a")
+        self.assertEqual((await self.request("record-convergence",{"actors":["a","b"]},a)).status,404)
+        self.assertEqual((await self.request("metropolis-support",{"district":"convergence"},a)).status,400)
+        self.s.record_convergence(("a","b"))
+        self.assertEqual((await self.request("metropolis-support",{"district":"convergence","actor":"b"},a)).status,200)
+        r=self.s.metropolis("b")
+        self.assertFalse(next(x for x in r["districts"] if x["id"]=="convergence")["contributed"])
