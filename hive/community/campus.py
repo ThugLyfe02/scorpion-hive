@@ -265,7 +265,10 @@ def install_campus(app,store,check_member):
             if tasks:await asyncio.gather(*tasks,return_exceptions=True)
             if actor is not None and pilot is not None:
                 if recoverable:campus.park(actor,pilot)
-                else:campus.leave(actor,pilot)
+                else:
+                    campus.leave(actor,pilot)
+                    try:await asyncio.to_thread(checkpoints.remove,actor,pilot.binding)
+                    except Exception:campus.metrics['checkpoint_errors']=campus.metrics.get('checkpoint_errors',0)+1
             campus.sockets.discard(ws);observe()
             if ws.prepared and not ws.closed:await ws.close(code=1000)
         return ws
