@@ -28,3 +28,6 @@ class CampusCheckpoint:
               JOIN terminal_access t ON t.hash=c.binding AND t.actor=c.actor
               WHERE t.kind='session' AND t.expires>? ORDER BY c.code,c.slot LIMIT 16""",(now,now)).fetchall()
             return [dict(r) for r in rows]
+    def remove(self,actor,binding):
+        with self.store.tx() as db:
+            db.execute("DELETE FROM campus_checkpoints WHERE actor=? AND binding=?",(actor,binding))
