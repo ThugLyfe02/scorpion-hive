@@ -5,6 +5,7 @@ bits, never coordinates, elapsed time, collision outcomes or rewards.
 """
 import asyncio
 import hashlib
+from .campus_checkpoint import CampusCheckpoint
 import math
 import re
 import secrets
@@ -144,8 +145,14 @@ class Campus:
 
 def install_campus(app,store,check_member):
     campus=Campus()
+    checkpoints=CampusCheckpoint(store)
     def observe():store._campus_observation=(time.monotonic(),campus.status())
     async def life(app):
+        # Restore only neutral, unexpired session-bound positions; no reward state.
+        for row in await asyncio.to_thread(checkpoints.load):
+            room=campus.rooms.setdefault(row['code'],Room(row['code']))
+            p=Pilot(row['slot'],row['x'],row['y'],row['suit'],binding=row['binding'])
+            room.parked[row['actor']]=(p,campus.clock()+min(RECONNECT_TTL,row['remaining']))
         async def ticker():
             while True:
                 await asyncio.sleep(STEP)
@@ -154,6 +161,16 @@ def install_campus(app,store,check_member):
         async def persist():
             while True:
                 await asyncio.sleep(1)
+                try:
+                    rows=[]
+                    for room in campus.rooms.values():
+                        for actor,p in room.pilots.items():
+                            rows.append((actor,room.code,p.slot,p.x,p.y,p.suit,p.binding,RECONNECT_TTL))
+                        for actor,(p,expiry) in room.parked.items():
+                            rows.append((actor,room.code,p.slot,p.x,p.y,p.suit,p.binding,max(0,expiry-campus.clock())))
+                    await asyncio.to_thread(checkpoints.save,rows)
+                except Exception:
+                    campus.metrics['checkpoint_errors']=campus.metrics.get('checkpoint_errors',0)+1
                 if campus.rooms:
                     try:campus.districts=await asyncio.to_thread(store.campus_districts)
                     except Exception:campus.districts=[]
