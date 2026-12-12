@@ -81,6 +81,7 @@ try{
   await page.getByText("COOLING",{exact:true}).waitFor();
   await page.keyboard.up("KeyF");
   await page.screenshot({path:resolve(evidence,name+"-overdrive.png"),fullPage:true});
+  await canvas.screenshot({path:resolve(evidence,name+"-rift-cinematic.png")});
   await page.getByRole("button",{name:"03 Passport",exact:true}).click();
   const left=await canvas.getAttribute("data-ticks");
   await page.waitForTimeout(150);assert.equal(await canvas.getAttribute("data-ticks"),left);
