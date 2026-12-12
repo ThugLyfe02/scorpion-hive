@@ -22,7 +22,9 @@ function tileHash(x,y){return ((Math.imul(x+19,73856093)^Math.imul(y+73,19349663
 export function drawRift(ctx,g,W,H,running,{reduced=false}={}){
  const p=g.player,m=g.map,[floor,wall,edge,accent]=palettes[g.index],t=reduced?0:g.ticks/60;
  const camX=Math.max(0,Math.min(WIDTH-W,p.x-W/2)),camY=Math.max(0,Math.min(HEIGHT-H,p.y-H/2));
- ctx.fillStyle=floor;ctx.fillRect(0,0,W,H);
+ const atmosphere=ctx.createRadialGradient(W*.48,H*.45,0,W*.48,H*.45,Math.max(W,H)*.8);
+ atmosphere.addColorStop(0,wall);atmosphere.addColorStop(.55,floor);atmosphere.addColorStop(1,"#030609");
+ ctx.fillStyle=atmosphere;ctx.fillRect(0,0,W,H);
  ctx.save();ctx.translate(-camX,-camY);
  const firstX=Math.max(0,Math.floor(camX/TILE)),lastX=Math.min(WIDTH/TILE,Math.ceil((camX+W)/TILE));
  const firstY=Math.max(0,Math.floor(camY/TILE)),lastY=Math.min(HEIGHT/TILE,Math.ceil((camY+H)/TILE));
@@ -33,11 +35,21 @@ export function drawRift(ctx,g,W,H,running,{reduced=false}={}){
   ctx.strokeStyle="#ffffff08";ctx.lineWidth=1;ctx.strokeRect(a+.5,b+.5,TILE-1,TILE-1);
   if(h<15){ctx.strokeStyle=accent+"32";ctx.beginPath();ctx.moveTo(a+9,b+24);ctx.lineTo(a+24,b+24);ctx.lineTo(a+24,b+9);ctx.stroke();ctx.fillStyle=accent+"66";ctx.fillRect(a+22,b+7,4,4)}
  }
+ // Architectural floor inlays, deterministic and independent of simulation.
+ for(let y=firstY;y<lastY;y++)for(let x=firstX;x<lastX;x++){
+  if(x%4===0&&y%4===0){const a=x*TILE,b=y*TILE;
+   ctx.strokeStyle=accent+"38";ctx.lineWidth=2;ctx.beginPath();
+   ctx.moveTo(a+6,b+TILE-6);ctx.lineTo(a+6,b+6);ctx.lineTo(a+TILE-6,b+6);ctx.stroke();
+   ctx.fillStyle=accent+"66";ctx.fillRect(a+4,b+4,4,4);
+  }
+ }
  // Precomputed-style beveled architecture, with occlusion shadows.
  for(const w of m.walls){
   if(w.x+w.w<camX-20||w.x>camX+W+20||w.y+w.h<camY-20||w.y>camY+H+20)continue;
   ctx.fillStyle="#00000055";ctx.fillRect(w.x+8,w.y+10,w.w,w.h);
-  ctx.fillStyle=wall;ctx.fillRect(w.x,w.y,w.w,w.h);
+  const metal=ctx.createRadialGradient(w.x,w.y,0,w.x,w.y,Math.max(1,w.w,w.h));
+  metal.addColorStop(0,edge);metal.addColorStop(.35,wall);metal.addColorStop(1,"#0a1018");
+  ctx.fillStyle=metal;ctx.fillRect(w.x,w.y,w.w,w.h);
   poly(ctx,[[w.x,w.y],[w.x+w.w,w.y],[w.x+w.w-7,w.y+7],[w.x+7,w.y+7]],edge);
   poly(ctx,[[w.x,w.y],[w.x+7,w.y+7],[w.x+7,w.y+w.h-7],[w.x,w.y+w.h]],edge+"aa");
   poly(ctx,[[w.x,w.y+w.h],[w.x+7,w.y+w.h-7],[w.x+w.w-7,w.y+w.h-7],[w.x+w.w,w.y+w.h]],"#070b11");
@@ -107,7 +119,19 @@ export function drawRift(ctx,g,W,H,running,{reduced=false}={}){
  ctx.fillStyle=unlocked?"#8fe1b1":"#ac8068";ctx.fillRect(mx+ex*scale-2,my+ey*scale-2,4,4);
  if(g.boss?.hp){ctx.fillStyle="#ff8ea1";ctx.fillRect(mx+g.boss.x*scale-3,my+g.boss.y*scale-3,6,6)}
  ctx.fillStyle="#9feaff";ctx.beginPath();ctx.arc(mx+p.x*scale,my+p.y*scale,3,0,TAU);ctx.fill();
- ctx.textAlign="left";ctx.font="bold 12px system-ui";ctx.fillStyle="#f1ce83";ctx.fillText("SECTOR 0"+(g.index+1)+" // "+m.name,14,22);
+ // Compact tactical HUD: real simulation state, no fabricated telemetry.
+ const hudW=Math.min(250,W*.55);
+ ctx.fillStyle="#060a12e8";ctx.fillRect(10,10,hudW,65);
+ ctx.strokeStyle=accent+"77";ctx.strokeRect(10.5,10.5,hudW,65);
+ ctx.fillStyle=accent;ctx.fillRect(10,10,3,65);
+ ctx.textAlign="left";ctx.font="bold 11px system-ui";ctx.fillStyle="#f1ce83";ctx.fillText("RIFT // SECTOR 0"+(g.index+1),20,25);
+ ctx.font="bold 12px system-ui";ctx.fillStyle="#e2eaf0";ctx.fillText(m.name,20,42);
+ ctx.font="10px system-ui";ctx.fillStyle=accent;ctx.fillText("CORES  "+g.collected.size+" / "+m.cores.length,20,59);
+ const bw=Math.max(10,hudW-105);ctx.fillStyle="#ffffff19";ctx.fillRect(94,53,bw,5);
+ ctx.fillStyle="#e7c676";ctx.fillRect(94,53,bw*g.collected.size/Math.max(1,m.cores.length),5);
+ ctx.strokeStyle=accent+"55";ctx.lineWidth=1;for(const [x,y,sx,sy] of [[6,6,1,1],[W-6,6,-1,1],[6,H-6,1,-1],[W-6,H-6,-1,-1]]){
+  ctx.beginPath();ctx.moveTo(x+sx*18,y);ctx.lineTo(x,y);ctx.lineTo(x,y+sy*18);ctx.stroke();
+ }
  if(!running||g.status!=="playing"){
   ctx.fillStyle="#05080cc9";ctx.fillRect(0,H/2-42,W,84);ctx.strokeStyle=accent+"99";ctx.beginPath();ctx.moveTo(0,H/2-42);ctx.lineTo(W,H/2-42);ctx.moveTo(0,H/2+42);ctx.lineTo(W,H/2+42);ctx.stroke();
   ctx.textAlign="center";ctx.fillStyle="#f0d18a";ctx.font="bold 22px system-ui";
