@@ -359,19 +359,19 @@ try{
  // Real held direction inputs; each axis settles before the next corridor.
  async function campusAxis(page,axis,target){
   const canvas=page.locator("#campus-canvas");await canvas.focus();
-  for(let i=0;i<4;i++){
-   const v=Number(await canvas.getAttribute("data-"+axis));
-   if(Math.abs(v-target)<=16)return;
+  for(let i=0;i<12;i++){
+   const v=Number(await canvas.getAttribute("data-"+axis)),distance=Math.abs(v-target);
+   if(distance<=14)return;
    const positive=v<target,key=axis==="x"?(positive?"KeyD":"KeyA"):(positive?"KeyS":"KeyW");
+   // Snapshots lag motion. Use bounded pulses, then observe after neutral
+   // input reaches the server instead of crossing the observed target.
    await page.keyboard.down(key);
-   try{await page.waitForFunction(({axis,target,positive})=>{
-    const x=Number(document.querySelector("#campus-canvas").dataset[axis]);
-    return positive?x>=target-5:x<=target+5;
-   },{axis,target,positive},{timeout:6000})}
+   try{await page.waitForTimeout(Math.max(115,Math.min(850,(distance-9)/180*1000)))}
    finally{await page.keyboard.up(key)}
-   await page.waitForTimeout(250);
+   await page.waitForTimeout(330);
   }
-  assert.ok(Math.abs(Number(await canvas.getAttribute("data-"+axis))-target)<=22,"campus waypoint");
+  const actual=Number(await canvas.getAttribute("data-"+axis));
+  assert.ok(Math.abs(actual-target)<=16,"campus waypoint "+axis+" target="+target+" actual="+actual);
  }
  await campusAxis(p1,"x",170);await campusAxis(p1,"y",130);
  await campusAxis(p2,"x",390);await campusAxis(p2,"y",130);
