@@ -6,6 +6,7 @@ bits, never coordinates, elapsed time, collision outcomes or rewards.
 import asyncio
 import hashlib
 from .campus_checkpoint import CampusCheckpoint
+from .eclipse import Eclipse
 import math
 import re
 import secrets
@@ -53,6 +54,7 @@ class Room:
     persisted:bool=False
     witnesses:tuple=()
     parked:dict=field(default_factory=dict)
+    eclipse:Eclipse=field(default_factory=Eclipse)
 
 class Campus:
     def __init__(self,clock=time.monotonic):
@@ -121,13 +123,19 @@ class Campus:
         self.prune();now=self.clock();self.metrics["ticks"]+=1
         for r in self.rooms.values():
             r.ticks+=1
-            for p in r.pilots.values():
-                mask=p.mask if now<p.until else 0
+            for actor,p in r.pilots.items():
+                mask=p.mask if now<p.until and r.eclipse.hp.get(actor,3)>0 else 0
                 dx=int(bool(mask&8))-int(bool(mask&4));dy=int(bool(mask&2))-int(bool(mask&1))
                 m=math.hypot(dx,dy) or 1
                 x=p.x+dx/m*SPEED*STEP;y=p.y+dy/m*SPEED*STEP
                 if not blocked(x,p.y):p.x=x
                 if not blocked(p.x,y):p.y=y
+            if r.complete:
+                r.eclipse.hp={a:hp for a,hp in r.eclipse.hp.items() if a in r.pilots or a in r.parked}
+                previous=r.eclipse.state
+                r.eclipse.tick(r.pilots)
+                if previous!="victory" and r.eclipse.state=="victory":
+                    self.metrics["eclipse_victories"]=self.metrics.get("eclipse_victories",0)+1
             present=[sorted(a for a,p in r.pilots.items() if math.hypot(p.x-x,p.y-y)<=27) for x,y in PADS]
             pair=next(((a,b) for a in present[0] for b in present[1] if a!=b),())
             if not r.complete:
@@ -139,7 +147,7 @@ class Campus:
     def view(self,r,p):
         return {"type":"snapshot","code":r.code,"you":p.slot,"tick":r.ticks,"ack":p.seq,
                 "players":[{"slot":v.slot,"x":round(v.x,2),"y":round(v.y,2),"suit":v.suit} for v in sorted(r.pilots.values(),key=lambda p:p.slot)],
-                "progress":min(40,r.sync_ticks),"complete":r.complete,"recorded":r.persisted,"districts":self.districts}
+                "progress":min(40,r.sync_ticks),"complete":r.complete,"recorded":r.persisted,"districts":self.districts,"eclipse":r.eclipse.view(r.pilots) if r.complete else None}
     def status(self):
         return {**self.metrics,"rooms":len(self.rooms),"players":sum(len(r.pilots) for r in self.rooms.values()),"sockets":len(self.sockets),"reserved_slots":sum(len(r.parked) for r in self.rooms.values())}
 
@@ -275,3 +283,4 @@ def install_campus(app,store,check_member):
     app.router.add_get("/campus",socket)
     observe()
     return campus
+
