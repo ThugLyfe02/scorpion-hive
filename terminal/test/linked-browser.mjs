@@ -356,6 +356,33 @@ try{
  await p1.locator("#campus-canvas").focus();
  await p1.keyboard.down("KeyD");await p1.waitForFunction(()=>Number(document.querySelector("#campus-canvas").dataset.x)>165);await p1.keyboard.up("KeyD");
  await p1.screenshot({path:"browser-evidence/genesis-live-prime.png",fullPage:true});
+ // Real held direction inputs; each axis settles before the next corridor.
+ async function campusAxis(page,axis,target){
+  const canvas=page.locator("#campus-canvas");await canvas.focus();
+  for(let i=0;i<4;i++){
+   const v=Number(await canvas.getAttribute("data-"+axis));
+   if(Math.abs(v-target)<=16)return;
+   const positive=v<target,key=axis==="x"?(positive?"KeyD":"KeyA"):(positive?"KeyS":"KeyW");
+   await page.keyboard.down(key);
+   try{await page.waitForFunction(({axis,target,positive})=>{
+    const x=Number(document.querySelector("#campus-canvas").dataset[axis]);
+    return positive?x>=target-5:x<=target+5;
+   },{axis,target,positive},{timeout:6000})}
+   finally{await page.keyboard.up(key)}
+   await page.waitForTimeout(250);
+  }
+  assert.ok(Math.abs(Number(await canvas.getAttribute("data-"+axis))-target)<=22,"campus waypoint");
+ }
+ await campusAxis(p1,"x",170);await campusAxis(p1,"y",130);
+ await campusAxis(p2,"x",390);await campusAxis(p2,"y",130);
+ await campusAxis(p2,"x",790);await campusAxis(p2,"y",510);
+ await p1.getByText(/CLASSIFIED ENCOUNTER DISCOVERED/).waitFor();
+ await p2.screenshot({path:"browser-evidence/eclipse-discovery.png",fullPage:true});
+ await campusAxis(p1,"x",260);await campusAxis(p2,"x",700);
+ await p2.getByText(/ECLIPSE · Sundering/).waitFor();
+ await p2.screenshot({path:"browser-evidence/eclipse-live-raid.png",fullPage:true});
+ await p1.screenshot({path:"browser-evidence/eclipse-mobile-raid.png",fullPage:true});
+
  await p1.getByRole("button",{name:"Leave live campus",exact:true}).click();
  await p2.getByText(/1\/4 real participants/).waitFor();
  await p2.getByRole("button",{name:"Leave live campus",exact:true}).click();
@@ -401,3 +428,4 @@ try{
  await p1.getByText("Invalid or expired pairing code.",{exact:true}).waitFor();
  console.log("Two isolated browser contexts shared real server state; account isolation, replay denial and local storage passed.");
 }finally{if(browser)await browser.close();child.kill()}
+

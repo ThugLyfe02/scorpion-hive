@@ -72,3 +72,42 @@ class EclipseTest(unittest.TestCase):
         self.assertEqual(c.view(r,a)["eclipse"]["state"],"victory")
         self.assertEqual(c.metrics["eclipse_victories"],1)
         self.assertFalse(r.persisted)
+
+    def test_full_encounter_with_direction_inputs_and_collision(self):
+        from collections import deque
+        from math import hypot
+        now=100.
+        c=Campus(lambda:now);r,a=c.join("a",None,"phantom",True)
+        _,b=c.join("b",r.code,"aegis",True)
+        # Existing relay has separate physical-input qualification.
+        r.complete=True
+        def route(p,target):
+            origin=(p.x,p.y);q=deque([(origin,0)]);seen={origin}
+            while q:
+                (x,y),first=q.popleft()
+                if hypot(x-target[0],y-target[1])<=12:return first
+                for m,dx,dy in ((1,0,-9),(2,0,9),(4,-9,0),(8,9,0)):
+                    v=(x+dx,y+dy)
+                    if v in seen or blocked(*v):continue
+                    seen.add(v);q.append((v,first or m))
+            return 0
+        for _ in range(750):
+            e=r.eclipse
+            if e.state=="victory":break
+            targets=list(NODES[e.phase])
+            if e.warning:
+                for i,p in enumerate((a,b)):
+                    if any(hypot(p.x-x,p.y-y)<=76 for x,y in e.warning):
+                        x,y=targets[i]
+                        options=((x,y+100),(x,y-100),(x+100,y),(x-100,y))
+                        targets[i]=next((v for v in options if not blocked(*v) and
+                           all(hypot(v[0]-wx,v[1]-wy)>80 for wx,wy in e.warning)),targets[i])
+                    else:targets[i]=(p.x,p.y)
+            now+=.05
+            for p,target in zip((a,b),targets):
+                self.assertTrue(c.input(p,p.seq+1,route(p,target)))
+            c.tick()
+            self.assertFalse(blocked(a.x,a.y) or blocked(b.x,b.y))
+        self.assertEqual(r.eclipse.state,"victory")
+        self.assertEqual(r.eclipse.blast_hits,0)
+        self.assertEqual(c.metrics["eclipse_victories"],1)
