@@ -1,0 +1,72 @@
+name: Genesis CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -v
+      - run: python -m compileall -q hive tests
+      - run: python -c "from hive.diagnostics import run_contracts; import json; r=run_contracts(); print(json.dumps(r)); assert r['passed']"
+      - run: python -m hive.benchmarks --actors 64 --workers 4 --repeats 3 > hive-benchmark.json
+      - run: cat hive-benchmark.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hive-matched-concurrency-evidence
+          path: hive-benchmark.json
+          retention-days: 14
+      - run: python -m hive.benchmarks --compare-reads --actors 64 --workers 4 --repeats 3 > hive-read-comparison.json
+      - run: cat hive-read-comparison.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hive-read-isolation-evidence
+          path: hive-read-comparison.json
+          retention-days: 14
+      - run: python -c "import json; from hive.arena import tournament; r=tournament(); assert r['eligible_for_review'] and not r['promotion']; print(json.dumps(r,indent=2))" > hive-arena.json
+      - run: cat hive-arena.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hive-offline-arena-evidence
+          path: hive-arena.json
+          retention-days: 14
+      - run: python -c "import json; from hive.research_worker import run_isolated; r=run_isolated('stress'); assert not r['eligible_for_review'] and not r['promotion']; print(json.dumps(r,indent=2))" > hive-stress.json
+      - run: cat hive-stress.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hive-adversarial-stress-evidence
+          path: hive-stress.json
+          retention-days: 14
+      - run: python -c "import json; from hive.research_worker import run_isolated; r=run_isolated('revision'); assert not r['eligible_for_review'] and not r['promotion'] and r['original_grid_regressions']>0 and r['holdout_regressions']>0; print(json.dumps(r,indent=2))" > hive-revision.json
+      - run: cat hive-revision.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hive-failure-revision-evidence
+          path: hive-revision.json
+          retention-days: 14
+      - run: python -m hive.puzzle_qualification > hive-puzzle-qualification.json
+      - run: cat hive-puzzle-qualification.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hive-puzzle-qualification-evidence
+          path: hive-puzzle-qualification.json
+          retention-days: 14
+      - run: python -m hive.campus_benchmark > campus-benchmark.json
+      - run: cat campus-benchmark.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hyperion-campus-tick-evidence
+          path: campus-benchmark.json
+          retention-days: 14
+      - run: python -m hive.campus_socket_qualification > campus-socket.json
+      - run: cat campus-socket.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: genesis-loopback-socket-evidence
+          path: campus-socket.json
+          retention-days: 14
