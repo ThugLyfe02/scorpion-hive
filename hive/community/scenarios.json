@@ -1,0 +1,61 @@
+{
+  "id": "black-swan-001-v1",
+  "title": "BLACK SWAN // Liquidity fracture",
+  "start": "open",
+  "nodes": {
+    "open": {
+      "text": "Fictional market: spreads triple, depth falls and two news reports conflict. Your team has no reliable executable quote.",
+      "choices": [
+        {
+          "label": "Verify sources and depth",
+          "next": "verify",
+          "risk": 0
+        },
+        {
+          "label": "Assume mid-price fills",
+          "next": "stress",
+          "risk": 2
+        }
+      ]
+    },
+    "verify": {
+      "text": "One report is confirmed, but funding conditions remain uncertain. Choose your next research action.",
+      "choices": [
+        {
+          "label": "Stress test several exit assumptions",
+          "next": "robust",
+          "risk": 0
+        },
+        {
+          "label": "Extrapolate yesterday's liquidity",
+          "next": "fragile",
+          "risk": 2
+        }
+      ]
+    },
+    "stress": {
+      "text": "The simulated mid-price assumption fails; liquidity is worse than expected.",
+      "choices": [
+        {
+          "label": "Recalculate with spread and depth",
+          "next": "recover",
+          "risk": 0
+        },
+        {
+          "label": "Ignore execution costs",
+          "next": "fragile",
+          "risk": 2
+        }
+      ]
+    },
+    "robust": {
+      "text": "Debrief: independent evidence and multiple execution assumptions made your analysis more robust."
+    },
+    "recover": {
+      "text": "Debrief: you corrected an unrealistic assumption. Early detection reduces avoidable model error."
+    },
+    "fragile": {
+      "text": "Debrief: extrapolating stale liquidity or ignoring costs creates fragile estimates. Revisit the assumptions."
+    }
+  }
+}
