@@ -1,5 +1,7 @@
 """Transactional opt-in community state. Independent of operator mission storage."""
 import sqlite3
+import os
+from .admission import for_path
 import time
 import re
 from contextlib import contextmanager
@@ -9,6 +11,8 @@ from .catalog import DIVISIONS, MISSIONS, BY_ID
 
 class Community:
     def __init__(self, path: Path, clock=time.time):
+        self.admission = for_path(path)
+        self.adaptive = os.getenv('HIVE_WRITE_ADMISSION','adaptive') != 'baseline'
         self.path, self.clock = path, clock
         # Persistent journal mode; all state lives on the local persistent volume.
         db=sqlite3.connect(self.path,timeout=5)
@@ -53,11 +57,29 @@ class Community:
 
     @contextmanager
     def tx(self):
-        db = sqlite3.connect(self.path, timeout=5)
+        if not self.adaptive:
+            with self._write(5) as db:
+                yield db
+            return
+        with self.admission.slot() as remaining:
+            with self._write(remaining) as db:
+                yield db
+
+    @contextmanager
+    def _write(self, remaining):
+        db = sqlite3.connect(self.path, timeout=remaining)
         db.row_factory = sqlite3.Row
         try:
             db.execute("PRAGMA foreign_keys=ON")
-            db.execute("BEGIN IMMEDIATE")
+            started = time.monotonic()
+            try:
+                db.execute("BEGIN IMMEDIATE")
+            except sqlite3.OperationalError:
+                if self.adaptive:
+                    self.admission.observe(0, busy=True)
+                raise
+            if self.adaptive:
+                self.admission.observe(time.monotonic()-started)
             yield db
             db.commit()
         except BaseException:

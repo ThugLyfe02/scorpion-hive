@@ -1,43 +1,56 @@
-import asyncio
-import threading
+import sqlite3
+import tempfile
 import unittest
-from hive.admission import ResearchAdmission,ResearchBusy
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from hive.community.admission import Admission, for_path
+from hive.community.store import Community
 
-class AdmissionTest(unittest.IsolatedAsyncioTestCase):
-    async def test_cancelled_interaction_does_not_release_active_slot(self):
-        pool=ResearchAdmission()
-        self.addAsyncCleanup(pool.close)
-        start=threading.Event();release=threading.Event()
-        def work():
-            start.set()
-            return release.wait(3)
-        f=pool.submit(work)
-        try:
-            self.assertTrue(await asyncio.to_thread(start.wait,1))
-            f.cancel()
-            with self.assertRaises(ResearchBusy):pool.submit(lambda:None)
-            self.assertTrue(pool.snapshot()["busy"])
-        finally:release.set()
-        for _ in range(100):
-            if not pool.busy:break
-            await asyncio.sleep(.01)
-        self.assertFalse(pool.busy)
-        self.assertEqual(await pool.submit(lambda:42),42)
-        await asyncio.sleep(0)
-        self.assertEqual(pool.snapshot()["accepted"],2)
-        self.assertEqual(pool.snapshot()["rejected"],1)
 
-    async def test_failed_worker_releases_slot(self):
-        pool=ResearchAdmission()
-        self.addAsyncCleanup(pool.close)
-        def fail():raise ValueError("fixture")
-        with self.assertRaisesRegex(ValueError,"fixture"):await pool.submit(fail)
-        for _ in range(100):
-            if not pool.busy:break
-            await asyncio.sleep(.01)
-        self.assertEqual(await pool.submit(lambda:7),7)
+class AdaptiveWrites(unittest.TestCase):
+    def test_hysteresis(self):
+        gate = Admission()
+        gate.observe(.012)
+        self.assertEqual(gate.limit,1)
+        for _ in range(31):
+            gate.observe(.0001)
+        self.assertEqual(gate.limit,1)
+        gate.observe(.0001)
+        self.assertEqual(gate.limit,2)
+        gate.observe(0,busy=True)
+        self.assertEqual(gate.limit,1)
 
-    async def test_close_refuses_new_work(self):
-        pool=ResearchAdmission()
-        await pool.close()
-        with self.assertRaises(ResearchBusy):pool.submit(lambda:None)
+    def test_timeout_exception_and_recovery(self):
+        gate = Admission(1)
+        with gate.slot():
+            with self.assertRaises(sqlite3.OperationalError):
+                with gate.slot(.001):
+                    self.fail()
+        with self.assertRaises(RuntimeError):
+            with gate.slot():
+                raise RuntimeError('abort')
+        self.assertEqual(gate.metrics()['active'],0)
+        self.assertEqual(gate.metrics()['queued'],0)
+        self.assertEqual(gate.metrics()['rejected'],1)
+
+    def test_concurrent_handles(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)/'db'
+            stores = [Community(path),Community(path)]
+            self.assertIs(stores[0].admission,stores[1].admission)
+            self.assertIsNot(for_path(Path(folder)/'other'),stores[0].admission)
+            with stores[0].tx() as db:
+                db.execute('CREATE TABLE counter(value INTEGER)')
+                db.execute('INSERT INTO counter VALUES(0)')
+            def update(i):
+                with stores[i%2].tx() as db:
+                    db.execute('UPDATE counter SET value=value+1')
+            with ThreadPoolExecutor(8) as pool:
+                list(pool.map(update,range(128)))
+            with self.assertRaises(ValueError):
+                with stores[1].tx() as db:
+                    db.execute('UPDATE counter SET value=0')
+                    raise ValueError()
+            with stores[0].read_tx() as db:
+                self.assertEqual(db.execute('SELECT value FROM counter').fetchone()[0],128)
+            self.assertEqual(stores[0].admission.metrics()['active'],0)
