@@ -1,4 +1,5 @@
 """Transactional opt-in community state. Independent of operator mission storage."""
+import threading
 import sqlite3
 import os
 from .admission import for_path
@@ -11,6 +12,7 @@ from .catalog import DIVISIONS, MISSIONS, BY_ID
 
 class Community:
     def __init__(self, path: Path, clock=time.time):
+        self._connections = threading.local()
         self.admission = for_path(path)
         self.adaptive = os.getenv('HIVE_WRITE_ADMISSION','baseline') == 'adaptive'
         self.path, self.clock = path, clock
@@ -55,6 +57,29 @@ class Community:
             );
             """)
 
+    def _lease(self, kind, timeout):
+        if not self.adaptive:
+            return sqlite3.connect(self.path, timeout=timeout)
+        cached = vars(self._connections).pop(kind, None)
+        if cached is not None:
+            pid, db = cached
+            if pid == os.getpid():
+                return db
+            db.close()
+        return sqlite3.connect(self.path, timeout=timeout)
+
+    def _release(self, kind, db, clean):
+        if not clean or not self.adaptive or hasattr(self._connections, kind):
+            db.close()
+        else:
+            setattr(self._connections, kind, (os.getpid(), db))
+
+    def close_thread(self):
+        """Release idle handles on the calling worker before rotating the database."""
+        cache = vars(self._connections)
+        while cache:
+            cache.popitem()[1][1].close()
+
     @contextmanager
     def tx(self):
         if not self.adaptive:
@@ -67,10 +92,13 @@ class Community:
 
     @contextmanager
     def _write(self, remaining):
-        db = sqlite3.connect(self.path, timeout=remaining)
+        db = self._lease('writer', remaining)
+        clean = False
         db.row_factory = sqlite3.Row
         try:
             db.execute("PRAGMA foreign_keys=ON")
+            if self.adaptive:
+                db.execute(f"PRAGMA busy_timeout={int(remaining * 1000)}")
             started = time.monotonic()
             try:
                 db.execute("BEGIN IMMEDIATE")
@@ -82,16 +110,18 @@ class Community:
                 self.admission.observe(time.monotonic()-started)
             yield db
             db.commit()
+            clean = True
         except BaseException:
             db.rollback()
             raise
         finally:
-            db.close()
+            self._release('writer', db, clean)
 
     @contextmanager
     def read_tx(self):
         """Snapshot read without acquiring SQLite's single writer reservation."""
-        db=sqlite3.connect(self.path,timeout=5)
+        db = self._lease('reader', 5)
+        clean = False
         db.row_factory=sqlite3.Row
         try:
             db.execute("PRAGMA query_only=ON")
@@ -99,11 +129,12 @@ class Community:
             db.execute("BEGIN")
             yield db
             db.commit()
+            clean = True
         except BaseException:
             db.rollback()
             raise
         finally:
-            db.close()
+            self._release('reader', db, clean)
 
     @staticmethod
     def _profile(db, actor):

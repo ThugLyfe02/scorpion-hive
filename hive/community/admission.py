@@ -14,9 +14,13 @@ class Admission:
             raise ValueError('admission bounds')
         self.limit = self.maximum = maximum
         self.backlog = backlog
-        self.condition = threading.Condition()
+        self.condition = threading.RLock()
         self.queue = deque()
         self.active = self.rejected = self.healthy = self.adjustments = 0
+
+    def _wake(self):
+        if self.queue and self.active < self.limit:
+            self.queue[0].notify()
 
     def observe(self, wait, busy=False):
         with self.condition:
@@ -33,12 +37,12 @@ class Admission:
                 self.healthy = 0
             if previous != self.limit:
                 self.adjustments += 1
-                self.condition.notify_all()
+                self._wake()
 
     @contextmanager
     def slot(self, timeout=5):
         deadline = time.monotonic() + timeout
-        ticket = object()
+        ticket = threading.Condition(self.condition)
         with self.condition:
             if len(self.queue) >= self.backlog:
                 self.rejected += 1
@@ -50,17 +54,18 @@ class Admission:
                     if left <= 0:
                         self.rejected += 1
                         raise sqlite3.OperationalError('writer admission timeout')
-                    self.condition.wait(left)
+                    ticket.wait(left)
             finally:
                 self.queue.remove(ticket)
-                self.condition.notify_all()
+                if self.queue:
+                    self.queue[0].notify()
             self.active += 1
         try:
             yield max(0., deadline - time.monotonic())
         finally:
             with self.condition:
                 self.active -= 1
-                self.condition.notify_all()
+                self._wake()
 
     def metrics(self):
         with self.condition:
@@ -77,6 +82,6 @@ def for_path(path):
     with _lock:
         gate = _registry.get(key)
         if gate is None:
-            gate = Admission()
+            gate = Admission(maximum=1)
             _registry[key] = gate
         return gate
