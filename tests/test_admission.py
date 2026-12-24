@@ -1,3 +1,5 @@
+import os
+from unittest.mock import patch
 import sqlite3
 import tempfile
 import unittest
@@ -33,6 +35,7 @@ class AdaptiveWrites(unittest.TestCase):
         self.assertEqual(gate.metrics()['queued'],0)
         self.assertEqual(gate.metrics()['rejected'],1)
 
+    @patch.dict(os.environ, HIVE_WRITE_ADMISSION='adaptive')
     def test_concurrent_handles(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder)/'db'

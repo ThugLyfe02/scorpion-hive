@@ -12,7 +12,7 @@ from .catalog import DIVISIONS, MISSIONS, BY_ID
 class Community:
     def __init__(self, path: Path, clock=time.time):
         self.admission = for_path(path)
-        self.adaptive = os.getenv('HIVE_WRITE_ADMISSION','adaptive') != 'baseline'
+        self.adaptive = os.getenv('HIVE_WRITE_ADMISSION','baseline') == 'adaptive'
         self.path, self.clock = path, clock
         # Persistent journal mode; all state lives on the local persistent volume.
         db=sqlite3.connect(self.path,timeout=5)
