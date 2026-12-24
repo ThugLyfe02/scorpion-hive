@@ -1,4 +1,5 @@
 """Offline HIVE read isolation attribution, invoked outside the application."""
+import os
 import json
 from contextlib import contextmanager
 from threading import Lock
@@ -29,12 +30,15 @@ def profile(root):
                     yield db
             finally:
                 self.writer.release()
+    modes = ['snapshot','legacy','serialized']
+    if (root/'hive/community/admission.py').exists():
+        modes.append('adaptive')
     original = sqlite3.connect
     data = []
     with tempfile.TemporaryDirectory() as tmp:
         for rep in range(4):
             for busy in (False,True):
-                for mode in (['snapshot','legacy','serialized'] if rep%2==0 else ['serialized','legacy','snapshot']):
+                for mode in modes[rep:]+modes[:rep]:
                     legacy = mode=='legacy' 
                     file = Path(tmp)/f'{rep}-{busy}-{mode}.db'
                     waits = []
@@ -50,7 +54,7 @@ def profile(root):
                         if str(path)==str(file):
                             kwargs['factory'] = Meter
                         return original(path,*args,**kwargs)
-                    with patch.object(sqlite3,'connect',connect), patch.object(bench,'Research',Serialized if mode=='serialized' else Research):
+                    with patch.dict(os.environ,{'HIVE_WRITE_ADMISSION':'adaptive' if mode=='adaptive' else 'baseline'}), patch.object(sqlite3,'connect',connect), patch.object(bench,'Research',Serialized if mode=='serialized' else Research):
                         result = run_case(file,64,4,busy,legacy)
                     if not result['contract_passed'] or result['duplicate_xp']:
                         raise ValueError('HIVE integrity')
@@ -65,7 +69,7 @@ def profile(root):
                         waits_over_10ms=sum(v>10 for v in sample)))
     out={}
     for busy in (False,True):
-        for mode in ("snapshot","legacy","serialized"):
+        for mode in modes:
             rows=[r for r in data if r['busy']==busy and r['mode']==mode]
             key=('busy' if busy else 'quiet')+'_'+mode
             out[key]={k:round(statistics.median(r[k] for r in rows),4)
