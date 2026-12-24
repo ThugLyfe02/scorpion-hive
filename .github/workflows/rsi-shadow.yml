@@ -42,6 +42,17 @@ jobs:
           python -m pip install -r requirements.txt
           python -m hive.benchmarks --compare-reads --actors 64 --workers 4 --repeats 3 > ../evidence/read-isolation.json
           python -m unittest discover -s tests -q
+      - uses: actions/checkout@v4
+        with:
+          path: control
+          persist-credentials: false
+      - name: Matched HIVE revision and SQLite wait attribution
+        run: |
+          mkdir previous
+          git -C source archive 71d6ceb55bedb477066f7e116f8a1745db4cbec5 hive | tar -x -C previous
+          git -C source diff --stat 71d6ceb55bedb477066f7e116f8a1745db4cbec5 HEAD -- hive/community hive/benchmarks.py hive/diagnostics.py
+          python control/tools/hive_probe.py previous evidence/previous.json
+          python control/tools/hive_probe.py source evidence/current.json
       - name: Resume verified evidence and update daily trends
         env:
           GH_TOKEN: ${{ github.token }}
