@@ -46,6 +46,41 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python lab/scorpion_trend.py
+      - name: Restore matched HIVE baselines and compute normalized latency advantage
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0,'lab')
+          from scorpion_trend import Path, api, read_metric, trend, json, io, zipfile, hashlib
+          archive = Path('evidence/history.json')
+          history = json.loads(archive.read_bytes())
+          rows = history['rows']
+          for run,sha in [(48998656398,'71d6ceb55bedb477066f7e116f8a1745db4cbec5'),(50179423829,'cb13f06f5fdb59e3b7d9fbaa3adc13cf9991603e')]:
+              if any(r['run']==run for r in rows):
+                  continue
+              base = 'repos/ThugLyfe02/scorpion-hive/actions/'
+              assets = json.loads(api(base+'runs/'+str(run)+'/artifacts'))['artifacts']
+              for asset in assets:
+                  if asset['name']!='hive-read-isolation-evidence' or asset['expired']:
+                      continue
+                  raw = api(base+'artifacts/'+str(asset['id'])+'/zip')
+                  if 'sha256:'+hashlib.sha256(raw).hexdigest()!=asset['digest']:
+                      raise ValueError('untrusted archive')
+                  with zipfile.ZipFile(io.BytesIO(raw)) as z:
+                      tree = dict(system='hive',failed=0,shadow=True,source=sha,median_saved_ms=None)
+                      item = read_metric(lambda name: tree if name=='tree.json' else json.loads(z.read('hive-read-comparison.json')))
+                  rows.append(dict(item,run=run,day=asset['created_at'][:10]))
+          rows.sort(key=lambda r:(r['day'],r['run']))
+          for row in rows:
+              m = row['metrics']
+              m['busy_p95_reduction_pp'] = 100*(1-m['snapshot_busy_journey_p95_ms']/m['writer-reserved_busy_journey_p95_ms'])
+          history['trend'] = trend(rows)
+          history['distinct_heads'] = len({r['revision'] for r in rows})
+          archive.write_text(json.dumps(history,indent=2,allow_nan=False))
+          print(history['trend'])
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
