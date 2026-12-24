@@ -1,0 +1,50 @@
+name: RSI shadow
+on:
+  push:
+    branches: [main, genesis/control-plane]
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: rsi-shadow-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  shadow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: source
+          fetch-depth: 0
+          persist-credentials: false
+          ref: genesis/control-plane
+      - uses: actions/checkout@v4
+        with:
+          repository: ThugLyfe02/rsi
+          ref: 30f4ad1ead8d05415abbb010f06e7be8f49f24be
+          path: lab
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r lab/requirements.txt
+      - name: Compare incremental and full manifests
+        run: |
+          mkdir evidence
+          python lab/scorpion_shadow.py source HEAD hive evidence/tree.json
+      - name: Exercise offline HIVE read isolation
+        working-directory: source
+        run: |
+          python -m pip install -r requirements.txt
+          python -m hive.benchmarks --compare-reads --actors 64 --workers 4 --repeats 3 > ../evidence/read-isolation.json
+          python -m unittest discover -s tests -q
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rsi-shadow-evidence
+          path: evidence/*.json
+          if-no-files-found: error
+          retention-days: 90
