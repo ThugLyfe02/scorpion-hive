@@ -1,0 +1,21 @@
+name: Institutional research health contract
+on:
+  pull_request:
+    paths:
+      - 'research_health_contract.py'
+      - 'test_research_health_contract.py'
+      - '.github/workflows/institutional-research-health.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest test_research_health_contract -v
